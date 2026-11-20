@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CR Tournament Manager</title>
+
+  <link rel="icon" type="image/x-icon" href="/ico/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/ico/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/ico/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/ico/apple-touch-icon.png">
+  <link rel="manifest" href="/ico/site.webmanifest">
+  <meta name="theme-color" content="#131B2E">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css" integrity="sha384-DyZ88mC6Up2uqS4h/KRgHuoeGwBcD4Ng9SiP4dIRy0EXTlnuz47vAwmeGwVChigm" crossorigin="anonymous" />
+  <link rel="stylesheet" href="/styles.css">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            arena: { base: '#131B2E', card: '#1E293B', alt: '#27354F', border: '#334155' },
+            corona: { DEFAULT: '#F59E0B', dark: '#B45309' },
+            rey: { DEFAULT: '#2563EB', dark: '#1D4ED8' },
+            rival: { DEFAULT: '#DC2626', dark: '#991B1B' }
+          },
+          fontFamily: {
+            supercell: ['"Supercell-Magic"', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body class="min-h-screen antialiased" x-data="torneoApp()" x-init="init()">
+
+  <!-- BARRA SUPERIOR -->
+  <header class="bg-arena-card border-b-2 border-arena-border">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <img src="/ico/android-chrome-192x192.png" alt="Logo" class="w-10 h-10 rounded-[7px] border-2 border-corona object-cover shrink-0">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="sc-title text-base sm:text-xl text-white leading-tight" x-text="torneo?.nombre || 'Cargando Torneo...'"></h1>
+
+            <!-- Selector sincronizado con :selected explícito -->
+            <div x-show="torneosLista.length > 1" class="relative">
+              <select x-model.number="torneoIdActual" @change="cambiarTorneo()" :disabled="cargando"
+                      class="arena-input py-1 pl-2.5 pr-7 text-xs font-bold text-corona appearance-none cursor-pointer">
+                <template x-for="t in torneosLista" :key="t.id">
+                  <option :value="Number(t.id)" :selected="Number(t.id) === Number(torneoIdActual)" x-text="t.nombre"></option>
+                </template>
+              </select>
+              <i class="fas fa-chevron-down text-[10px] text-corona absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 mt-1 text-xs font-semibold text-slate-300">
+            <span class="px-2 py-0.5 rounded bg-arena-alt border border-arena-border uppercase">
+              <i class="fas fa-trophy text-corona mr-1"></i><span x-text="torneo?.formato || 'MIXTO'"></span>
+            </span>
+            <span class="px-2 py-0.5 rounded border uppercase"
+                  :class="torneo?.estado === 'EN_CURSO' ? 'bg-rey/20 border-rey text-blue-300' : 'bg-arena-alt border-arena-border text-slate-300'"
+                  x-text="torneo?.estado?.replace('_', ' ') || ''"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botones de Acción -->
+      <div class="flex items-center gap-2">
+        <button @click="cargarDatos()" :disabled="cargando" title="Refrescar datos"
+                class="px-2.5 py-2 rounded-[7px] bg-arena-alt border-2 border-arena-border text-slate-300 hover:text-white text-xs">
+          <i class="fas fa-sync-alt" :class="cargando ? 'fa-spin text-corona' : ''"></i>
+        </button>
+
+        <button @click="modalRegistro = true" class="btn-arcade bg-rey border-rey-dark text-white text-xs px-3 py-2 flex items-center gap-1.5">
+          <i class="fas fa-user-plus"></i><span>Inscribirse</span>
+        </button>
+
+        <button x-show="!esAdmin" @click="modalPin = true" class="btn-arcade bg-arena-alt border-slate-900 text-slate-200 text-xs px-3 py-2 flex items-center gap-1.5">
+          <i class="fas fa-lock"></i><span>Admin</span>
+        </button>
+
+        <div x-show="esAdmin" x-cloak class="flex items-center gap-2">
+          <span class="px-2.5 py-1.5 rounded-[6px] bg-corona/20 border-2 border-corona text-corona text-xs font-bold uppercase">
+            <i class="fas fa-crown mr-1"></i>Admin
+          </span>
+          <button @click="cerrarAdmin()" title="Cerrar sesión admin"
+                  class="px-2.5 py-1.5 rounded-[6px] bg-arena-alt border-2 border-arena-border text-xs font-bold text-slate-300 hover:text-white">
+            <i class="fas fa-sign-out-alt"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PESTAÑAS -->
+    <nav class="max-w-7xl mx-auto px-4 flex gap-1.5 overflow-x-auto">
+      <button @click="tab = 'tabla'" class="tab-btn text-xs sm:text-sm" :class="{ 'active': tab === 'tabla' }">
+        <i class="fas fa-list-ol mr-1.5"></i>Tabla Posiciones
+      </button>
+      <button @click="tab = 'jornadas'" class="tab-btn text-xs sm:text-sm" :class="{ 'active': tab === 'jornadas' }">
+        <i class="fas fa-swords mr-1.5"></i><i class="fas fa-shield-alt mr-1.5"></i>Jornadas
+      </button>
+      <button @click="tab = 'brackets'" class="tab-btn text-xs sm:text-sm" :class="{ 'active': tab === 'brackets' }">
+        <i class="fas fa-sitemap mr-1.5"></i>Eliminatorias
+      </button>
+      <button x-show="esAdmin" x-cloak @click="tab = 'admin'" class="tab-btn text-xs sm:text-sm" :class="{ 'active': tab === 'admin' }">
+        <i class="fas fa-cogs mr-1.5"></i>Panel Control
+      </button>
+    </nav>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="max-w-7xl mx-auto px-4 py-5">
+
+    <!-- Indicador de carga inicial / cambio de torneo -->
+    <div x-show="cargando" class="arena-panel border-rey p-4 mb-4 flex items-center gap-3">
+      <i class="fas fa-spinner fa-spin text-rey text-lg"></i>
+      <span class="text-sm font-bold text-blue-200">Sincronizando datos de la arena con Layerbase...</span>
+    </div>
+
+    <!-- Indicador flotante cuando se está guardando una acción -->
+    <div x-show="guardando" x-cloak class="fixed bottom-4 right-4 z-50 bg-arena-card border-2 border-corona rounded-[7px] px-4 py-2.5 flex items-center gap-2.5 text-xs font-extrabold text-corona">
+      <i class="fas fa-spinner fa-spin text-base"></i>
+      <span>Guardando cambios...</span>
+    </div>
+
+    <!-- Notificación -->
+    <div x-show="notificacion.texto" x-cloak
+         class="mb-4 p-3 rounded-[7px] border-2 text-sm font-bold flex items-center justify-between"
+         :class="notificacion.tipo === 'error' ? 'bg-rival/20 border-rival text-red-200' : 'bg-rey/20 border-rey text-blue-200'">
+      <div class="flex items-center gap-2">
+        <i class="fas" :class="notificacion.tipo === 'error' ? 'fa-exclamation-triangle text-rival' : 'fa-check-circle text-rey'"></i>
+        <span x-text="notificacion.texto"></span>
+      </div>
+      <button @click="notificacion.texto = ''" class="text-xs uppercase underline ml-4">Cerrar</button>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- PESTAÑA 1: TABLA DE POSICIONES                            -->
+    <!-- ========================================================= -->
+    <section x-show="tab === 'tabla'">
+      <div class="arena-panel overflow-hidden">
+        <div class="arena-panel-header flex flex-wrap items-center justify-between gap-2">
+          <h2 class="sc-title text-sm sm:text-base text-white">Clasificación General</h2>
+          <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+            <span class="flex items-center gap-1.5"><i class="w-3 h-3 rounded-sm bg-corona inline-block"></i> 1° Líder</span>
+            <span class="flex items-center gap-1.5"><i class="w-3 h-3 rounded-sm bg-rey inline-block"></i> Top 6 (Cuartos)</span>
+            <span x-show="torneo?.tiene_repechaje" class="flex items-center gap-1.5"><i class="w-3 h-3 rounded-sm bg-slate-500 inline-block"></i> 7°–10° Repechaje</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-arena-alt text-slate-300 text-xs uppercase border-b-2 border-arena-border">
+                <th class="py-2.5 px-3 w-12 text-center">#</th>
+                <th class="py-2.5 px-3">Jugador</th>
+                <th class="py-2.5 px-3 text-center">PJ</th>
+                <th class="py-2.5 px-3 text-center">PG</th>
+                <th class="py-2.5 px-3 text-center">PP</th>
+                <th class="py-2.5 px-3 text-center">SG</th>
+                <th class="py-2.5 px-3 text-center text-corona">PTS</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y-2 divide-arena-border text-sm tabular-nums">
+              <tr x-show="!cargando && tabla.length === 0">
+                <td colspan="7" class="py-8 text-center text-slate-400 text-sm">
+                  <i class="fas fa-users-slash text-xl mb-2 block"></i>
+                  Aún no hay jugadores inscritos en este torneo.
+                </td>
+              </tr>
+              <template x-for="(jug, idx) in tabla" :key="jug.id">
+                <tr class="hover:bg-arena-alt/70" :class="idx % 2 === 1 ? 'bg-arena-alt/35' : 'bg-arena-card'">
+                  <td class="py-2.5 px-3 text-center font-extrabold" :class="clasePosicion(idx)" x-text="idx + 1"></td>
+                  <td class="py-2.5 px-3">
+                    <div class="font-bold text-white flex items-center gap-2">
+                      <span x-text="jug.nickname"></span>
+                      <span x-show="idx === 0" class="px-1.5 py-0.5 text-[10px] font-extrabold uppercase rounded bg-corona text-arena-base">
+                        <i class="fas fa-crown mr-0.5"></i> Líder
+                      </span>
+                    </div>
+                    <div class="text-xs text-slate-400" x-text="jug.nombre_real"></div>
+                  </td>
+                  <td class="py-2.5 px-3 text-center font-semibold text-slate-300" x-text="jug.PJ"></td>
+                  <td class="py-2.5 px-3 text-center font-bold text-emerald-400" x-text="jug.PG"></td>
+                  <td class="py-2.5 px-3 text-center font-bold text-rival" x-text="jug.PP"></td>
+                  <td class="py-2.5 px-3 text-center font-semibold text-slate-200" x-text="jug.SG"></td>
+                  <td class="py-2.5 px-3 text-center font-extrabold text-base text-corona" x-text="jug.PTS"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="bg-arena-alt/60 px-4 py-2.5 border-t-2 border-arena-border text-xs text-slate-300 flex flex-wrap gap-x-6 gap-y-1">
+          <span><strong>Puntos (Bo3):</strong> 2–0 = <strong>3 pts</strong> | 2–1 = <strong>2 pts</strong> | 1–2 = <strong>1 pt</strong> | 0–2 = <strong>0 pts</strong></span>
+          <span><strong>Desempate:</strong> 1° Puntos (PTS) &rarr; 2° Sets Ganados (SG)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- PESTAÑA 2: JORNADAS Y PARTIDOS                            -->
+    <!-- ========================================================= -->
+    <section x-show="tab === 'jornadas'" x-cloak class="space-y-4">
+      <div class="arena-panel p-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="sc-title text-xs text-slate-300">Seleccionar Ronda / Fase</span>
+          <button @click="rondaSeleccionada = 'TODAS'" class="text-xs font-bold px-2.5 py-1 rounded border"
+                  :class="rondaSeleccionada === 'TODAS' ? 'bg-rey border-rey text-white' : 'bg-arena-alt border-arena-border text-slate-300'">
+            Ver Todas
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <template x-for="r in rondas" :key="r.id">
+            <button @click="rondaSeleccionada = r.id"
+                    class="px-3 py-1.5 rounded-[6px] text-xs font-bold border-2 transition-colors"
+                    :class="rondaSeleccionada === r.id ? 'bg-rey border-rey-dark text-white' : 'bg-arena-alt border-arena-border text-slate-300 hover:border-slate-500'">
+              <span x-text="r.nombre"></span>
+              <span class="ml-1 opacity-75" x-text="resumenRonda(r.id)"></span>
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <div x-show="!cargando && rondas.length === 0" class="arena-panel p-8 text-center text-slate-400 text-sm">
+        <i class="fas fa-calendar-times text-2xl mb-2 block"></i>
+        Aún no se han generado las jornadas para este torneo.
+      </div>
+
+      <template x-for="r in rondasFiltradas()" :key="r.id">
+        <div class="arena-panel overflow-hidden">
+          <div class="arena-panel-header flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <h3 class="sc-title text-sm text-white" x-text="r.nombre"></h3>
+              <span class="px-2 py-0.5 rounded bg-arena-base border border-arena-border text-xs font-bold text-corona"
+                    x-text="r.mejor_de === 1 ? '1 SET (MUERTE SÚBITA)' : 'MEJOR DE ' + r.mejor_de"></span>
+            </div>
+            <div class="flex items-center gap-3 text-xs font-semibold text-slate-300">
+              <span x-show="r.modo_juego_default"><i class="fas fa-gamepad mr-1 text-slate-400"></i><strong class="text-white" x-text="r.modo_juego_default"></strong></span>
+              <span x-show="r.fecha_programada"><i class="far fa-calendar-alt mr-1 text-slate-400"></i><span x-text="formatearFecha(r.fecha_programada)"></span></span>
+            </div>
+          </div>
+
+          <div class="divide-y-2 divide-arena-border">
+            <template x-for="p in partidosPorRonda(r.id)" :key="p.id">
+              <div class="p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-arena-alt/40">
+                <div class="flex-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+                  <div class="text-right">
+                    <div class="font-bold text-sm sm:text-base flex items-center justify-end gap-1.5"
+                         :class="p.ganador_id === p.jugador1_id ? 'text-corona' : 'text-white'">
+                      <span x-text="p.j1_nick || 'Por definir'"></span>
+                      <i class="w-2.5 h-2.5 rounded-sm bg-rey inline-block shrink-0"></i>
+                    </div>
+                    <div class="text-xs text-slate-400" x-text="p.j1_nombre || ''"></div>
+                  </div>
+
+                  <div class="px-3 py-1.5 rounded-[6px] bg-arena-base border-2 border-arena-border text-center min-w-[92px] tabular-nums">
+                    <template x-if="p.estado === 'JUGADO'">
+                      <div>
+                        <div class="font-extrabold text-base text-white tracking-wider" x-text="marcadorTexto(p)"></div>
+                        <div x-show="p.pts_j1 !== null" class="text-[10px] font-bold text-slate-400" x-text="`${p.pts_j1} pts - ${p.pts_j2} pts`"></div>
+                      </div>
+                    </template>
+                    <span x-show="p.estado !== 'JUGADO'" class="text-xs font-extrabold uppercase text-slate-400">VS</span>
+                  </div>
+
+                  <div class="text-left">
+                    <div class="font-bold text-sm sm:text-base flex items-center gap-1.5"
+                         :class="p.ganador_id === p.jugador2_id ? 'text-corona' : 'text-white'">
+                      <i class="w-2.5 h-2.5 rounded-sm bg-rival inline-block shrink-0"></i>
+                      <span x-text="p.j2_nick || 'Por definir'"></span>
+                    </div>
+                    <div class="text-xs text-slate-400" x-text="p.j2_nombre || ''"></div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between sm:justify-end gap-2.5 border-t sm:border-t-0 pt-2 sm:pt-0 border-arena-border">
+                  <span x-show="p.modo_juego" class="px-2 py-0.5 rounded bg-arena-alt border border-arena-border text-[11px] font-semibold text-slate-300" x-text="p.modo_juego"></span>
+                  <span class="px-2 py-0.5 rounded text-[11px] font-extrabold uppercase border"
+                        :class="p.estado === 'JUGADO' ? 'bg-emerald-950 border-emerald-600 text-emerald-300' : 'bg-arena-alt border-slate-600 text-slate-300'"
+                        x-text="p.estado === 'JUGADO' ? 'Finalizada' : 'Pendiente'"></span>
+                  <button x-show="esAdmin && p.jugador1_id && p.jugador2_id" @click="abrirModalPartido(p)"
+                          class="btn-arcade text-[11px] px-3 py-1.5"
+                          :class="p.estado === 'JUGADO' ? 'bg-arena-alt border-slate-900 text-white' : 'bg-corona border-corona-dark text-arena-base'">
+                    <i class="fas mr-1" :class="p.estado === 'JUGADO' ? 'fa-edit' : 'fa-check'"></i>
+                    <span x-text="p.estado === 'JUGADO' ? 'Editar' : 'Registrar'"></span>
+                  </button>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- PESTAÑA 3: BRACKETS / ELIMINATORIAS                       -->
+    <!-- ========================================================= -->
+    <section x-show="tab === 'brackets'" x-cloak>
+      <div class="arena-panel p-4 overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b-2 border-arena-border">
+          <div>
+            <h2 class="sc-title text-base text-white">Cuadro de Eliminación Directa</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Repechaje a 1 set &bull; Cuartos, Semifinales, 3er Lugar y Final al mejor de 3</p>
+          </div>
+          <button x-show="esAdmin" @click="poblarLlaves()" :disabled="guardando"
+                  class="btn-arcade bg-corona border-corona-dark text-arena-base text-xs px-3.5 py-2 flex items-center gap-1.5">
+            <i class="fas" :class="guardando ? 'fa-spinner fa-spin' : 'fa-magic'"></i>
+            <span>Actualizar Cruces desde Tabla</span>
+          </button>
+        </div>
+
+        <div class="min-w-[920px] grid grid-cols-4 gap-6 items-center py-2">
+          <template x-for="col in columnasBracket" :key="col.titulo">
+            <div :class="col.espaciado">
+              <div class="sc-title text-xs text-center bg-arena-alt py-1.5 rounded border border-arena-border" :class="col.colorClase" x-text="col.titulo"></div>
+
+              <template x-for="llave in col.llaves" :key="llave.code">
+                <div x-data="{ get m() { return partidoPorCodigo(llave.code); } }"
+                     class="bg-arena-base border-2 rounded-[7px] overflow-hidden"
+                     :class="llave.destacada ? 'border-corona' : 'border-arena-border'">
+                  <div class="px-2.5 py-1 text-[10px] font-extrabold uppercase flex justify-between"
+                       :class="llave.destacada ? 'bg-corona text-arena-base' : 'bg-arena-alt text-slate-300'">
+                    <span x-text="llave.label"></span>
+                    <button x-show="esAdmin && m?.jugador1_id && m?.jugador2_id" @click="abrirModalPartido(m)"
+                            class="underline" :class="llave.destacada ? 'text-arena-base' : 'text-corona'">Editar</button>
+                  </div>
+                  <div class="divide-y divide-arena-border text-xs tabular-nums">
+                    <div class="px-2.5 py-2 flex justify-between items-center"
+                         :class="m?.ganador_id && m?.ganador_id === m?.jugador1_id ? 'bg-corona/15 font-extrabold text-corona' : 'text-white'">
+                      <span x-text="m?.j1_nick || llave.ph1"></span>
+                      <span class="font-bold" x-text="m?.estado === 'JUGADO' ? setsJugador(m, m.jugador1_id) : '-'"></span>
+                    </div>
+                    <div class="px-2.5 py-2 flex justify-between items-center"
+                         :class="m?.ganador_id && m?.ganador_id === m?.jugador2_id ? 'bg-corona/15 font-extrabold text-corona' : 'text-white'">
+                      <span x-text="m?.j2_nick || llave.ph2"></span>
+                      <span class="font-bold" x-text="m?.estado === 'JUGADO' ? setsJugador(m, m.jugador2_id) : '-'"></span>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- PESTAÑA 4: PANEL DE CONTROL ADMIN                         -->
+    <!-- ========================================================= -->
+    <section x-show="tab === 'admin' && esAdmin" x-cloak class="grid md:grid-cols-2 gap-4">
+      <div class="arena-panel p-4 space-y-4">
+        <h2 class="sc-title text-sm text-white border-b-2 border-arena-border pb-2">Control de Inscripciones</h2>
+        <div class="flex items-center justify-between bg-arena-base p-3 rounded-[7px] border-2 border-arena-border">
+          <div>
+            <div class="text-sm font-bold text-white">Registro público por enlace</div>
+            <div class="text-xs text-slate-400" x-text="torneo?.registro_abierto ? 'Cualquier amigo puede anotarse' : 'Cerrado (solo tú puedes agregar)'"></div>
+          </div>
+          <button @click="toggleRegistro()" :disabled="guardando" class="btn-arcade text-xs px-3.5 py-2 text-white"
+                  :class="torneo?.registro_abierto ? 'bg-rival border-rival-dark' : 'bg-rey border-rey-dark'">
+            <i class="fas mr-1" :class="guardando ? 'fa-spinner fa-spin' : (torneo?.registro_abierto ? 'fa-lock' : 'fa-unlock')"></i>
+            <span x-text="torneo?.registro_abierto ? 'Cerrar Registro' : 'Abrir Registro'"></span>
+          </button>
+        </div>
+
+        <div class="text-xs bg-arena-alt p-2.5 rounded border border-arena-border flex items-center justify-between gap-2">
+          <span class="truncate text-slate-300" x-text="enlaceRegistroPublico()"></span>
+          <button @click="copiarEnlace()" class="px-2.5 py-1 rounded bg-arena-base border border-arena-border font-bold text-corona shrink-0">
+            <i class="fas fa-copy mr-1"></i>Copiar Link
+          </button>
+        </div>
+
+        <form @submit.prevent="registrarJugador(true)" class="space-y-2.5 pt-2 border-t-2 border-arena-border">
+          <div class="text-xs font-extrabold uppercase text-slate-300">Agregar jugador manualmente</div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" x-model="formRegistro.nombre_real" placeholder="Nombre (ej. Carlos)" required class="arena-input">
+            <input type="text" x-model="formRegistro.nickname" placeholder="Nickname en CR" required class="arena-input">
+          </div>
+          <button type="submit" :disabled="guardando" class="btn-arcade bg-rey border-rey-dark text-white text-xs px-4 py-2 w-full">
+            <i class="fas mr-1" :class="guardando ? 'fa-spinner fa-spin' : 'fa-plus'"></i>
+            <span>Agregar al Torneo</span>
+          </button>
+        </form>
+      </div>
+
+      <div class="arena-panel p-4 space-y-4">
+        <h2 class="sc-title text-sm text-white border-b-2 border-arena-border pb-2">Avance de Fases</h2>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Al terminar la liga, pulsa este botón para acomodar automáticamente del <strong>1° al 10° lugar</strong> en el Repechaje y los Cuartos de Final.
+        </p>
+        <button @click="poblarLlaves()" :disabled="guardando" class="btn-arcade bg-corona border-corona-dark text-arena-base text-xs px-4 py-2.5 w-full">
+          <i class="fas mr-1" :class="guardando ? 'fa-spinner fa-spin' : 'fa-sitemap'"></i>
+          <span>Generar Llaves de Repechaje y Cuartos</span>
+        </button>
+      </div>
+
+      <div class="arena-panel p-4 space-y-3 md:col-span-2">
+        <h2 class="sc-title text-sm text-corona border-b-2 border-arena-border pb-2">Crear Nuevo Torneo</h2>
+        <form @submit.prevent="crearNuevoTorneo()" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-300 mb-1">Nombre del Torneo</label>
+            <input type="text" x-model="formNuevoTorneo.nombre" required placeholder="Ej. Torneo Relámpago #2" class="arena-input w-full">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Formato</label>
+            <select x-model="formNuevoTorneo.formato" class="arena-input w-full">
+              <option value="MIXTO">Liga + Eliminatoria</option>
+              <option value="LIGA">Solo Liga (Todos vs Todos)</option>
+              <option value="ELIMINATORIA">Solo Eliminatoria Directa</option>
+            </select>
+          </div>
+          <button type="submit" :disabled="guardando" class="btn-arcade bg-corona border-corona-dark text-arena-base text-xs py-2.5 px-4">
+            <i class="fas mr-1" :class="guardando ? 'fa-spinner fa-spin' : 'fa-plus-circle'"></i>
+            <span>Crear Torneo</span>
+          </button>
+
+          <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap gap-4 text-xs font-semibold text-slate-300 pt-1">
+            <label class="flex items-center gap-2 cursor-pointer" x-show="formNuevoTorneo.formato === 'MIXTO'">
+              <input type="checkbox" x-model="formNuevoTorneo.tiene_repechaje" class="accent-corona"> Incluir Repechaje (7° vs 10° y 8° vs 9°)
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer" x-show="formNuevoTorneo.formato !== 'LIGA'">
+              <input type="checkbox" x-model="formNuevoTorneo.partido_tercer_lugar" class="accent-corona"> Incluir partido por 3er Lugar
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" x-model="formNuevoTorneo.registro_abierto" class="accent-corona"> Abrir link de inscripción pública al crear
+            </label>
+          </div>
+        </form>
+
+        <div x-show="partidos.length === 0" class="mt-4 pt-4 border-t-2 border-arena-border bg-arena-base p-3 rounded-[7px] space-y-3">
+          <div class="sc-title text-xs text-rey">Generar Calendario y Llaves (<span x-text="tabla.length"></span> inscritos)</div>
+          <div class="grid sm:grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">Sets por serie</label>
+              <select x-model.number="formFixture.mejor_de" class="arena-input w-full py-1.5 text-xs">
+                <option value="3">Al mejor de 3 (Bo3)</option>
+                <option value="1">A un solo set (Bo1)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">Modo de juego inicial (opcional)</label>
+              <input type="text" x-model="formFixture.modo_juego_inicial" placeholder="Ej. Mazos clásicos" class="arena-input w-full py-1.5 text-xs">
+            </div>
+            <div class="flex items-end">
+              <button type="button" @click="generarFixture()" :disabled="guardando" class="btn-arcade bg-rey border-rey-dark text-white text-xs py-2 px-4 w-full">
+                <i class="fas mr-1" :class="guardando ? 'fa-spinner fa-spin' : 'fa-random'"></i>
+                <span>Cerrar Registro y Sortear</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL 1: CAPTURA DE RESULTADO -->
+  <div x-show="modalPartido" x-cloak class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+    <div class="arena-panel max-w-md w-full overflow-hidden">
+      <div class="arena-panel-header flex items-center justify-between">
+        <h3 class="sc-title text-sm text-white">Registrar Resultado</h3>
+        <button @click="modalPartido = false" :disabled="guardando" class="text-slate-400 hover:text-white font-bold text-sm">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-4" x-if="partidoEdit">
+        <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-arena-base p-3 rounded-[7px] border-2 border-arena-border text-center">
+          <div>
+            <div class="text-xs font-extrabold uppercase text-rey">Jugador 1</div>
+            <div class="font-bold text-white text-sm truncate" x-text="partidoEdit.j1_nick"></div>
+          </div>
+          <div class="sc-title text-xs text-slate-400">VS</div>
+          <div>
+            <div class="text-xs font-extrabold uppercase text-rival">Jugador 2</div>
+            <div class="font-bold text-white text-sm truncate" x-text="partidoEdit.j2_nick"></div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold uppercase text-slate-300 mb-1">Modo de Juego</label>
+          <input type="text" x-model="formPartido.modo_juego" placeholder="Ej. Mazos clásicos, Espejo, Elección..." class="arena-input w-full">
+        </div>
+
+        <div class="space-y-2.5">
+          <template x-for="numSet in (partidoEdit.mejor_de === 1 ? [1] : [1, 2, 3])" :key="numSet">
+            <div class="bg-arena-base p-2.5 rounded-[7px] border-2 border-arena-border">
+              <div class="text-xs font-extrabold uppercase text-slate-400 mb-1.5"
+                   x-text="partidoEdit.mejor_de === 1 ? 'Ganador del Partido (1 Set)' : `Ganador Set ${numSet}${numSet === 3 ? ' (Opcional si quedó 2-0)' : ''}`"></div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" @click="seleccionarSet(numSet, partidoEdit.jugador1_id)"
+                        class="py-2 px-2 rounded-[6px] text-xs font-bold border-2 transition-colors truncate"
+                        :class="formPartido['set' + numSet] === partidoEdit.jugador1_id ? 'bg-rey border-blue-300 text-white' : 'bg-arena-card border-arena-border text-slate-300'"
+                        x-text="partidoEdit.j1_nick"></button>
+                <button type="button" @click="seleccionarSet(numSet, partidoEdit.jugador2_id)"
+                        class="py-2 px-2 rounded-[6px] text-xs font-bold border-2 transition-colors truncate"
+                        :class="formPartido['set' + numSet] === partidoEdit.jugador2_id ? 'bg-rival border-red-300 text-white' : 'bg-arena-card border-arena-border text-slate-300'"
+                        x-text="partidoEdit.j2_nick"></button>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2 border-t-2 border-arena-border">
+          <button type="button" @click="guardarPartido(true)" :disabled="guardando"
+                  class="px-3 py-2 rounded-[6px] bg-arena-base border-2 border-arena-border text-xs font-bold text-slate-400 hover:text-rival">
+            <i class="fas fa-undo mr-1"></i>Limpiar
+          </button>
+          <div class="flex gap-2">
+            <button type="button" @click="modalPartido = false" :disabled="guardando"
+                    class="px-3 py-2 rounded-[6px] bg-arena-alt border-2 border-arena-border text-xs font-bold text-slate-200">
+              Cancelar
+            </button>
+            <button type="button" @click="guardarPartido(false)" :disabled="guardando"
+                    class="btn-arcade bg-corona border-corona-dark text-arena-base text-xs px-4 py-2">
+              <i class="fas mr-1" :class="guardando ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+              <span x-text="guardando ? 'Guardando...' : 'Guardar'"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: PIN ADMIN -->
+  <div x-show="modalPin" x-cloak class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+    <form @submit.prevent="loginAdmin()" class="arena-panel max-w-xs w-full overflow-hidden">
+      <div class="arena-panel-header flex items-center justify-between">
+        <h3 class="sc-title text-sm text-white">Acceso Admin</h3>
+        <button type="button" @click="modalPin = false" class="text-slate-400 hover:text-white font-bold text-sm">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-3">
+        <label class="block text-xs font-bold text-slate-300">Ingresa el PIN de administrador:</label>
+        <input type="password" x-model="pinInput" required autofocus placeholder="••••" class="arena-input w-full text-center text-lg tracking-widest">
+        <button type="submit" :disabled="guardando" class="btn-arcade bg-corona border-corona-dark text-arena-base text-xs py-2.5 w-full">
+          <i class="fas mr-1" :class="guardando ? 'fa-spinner fa-spin' : 'fa-unlock-alt'"></i>
+          <span x-text="guardando ? 'Verificando...' : 'Desbloquear'"></span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- MODAL 3: INSCRIPCIÓN PÚBLICA -->
+  <div x-show="modalRegistro" x-cloak class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+    <div class="arena-panel max-w-sm w-full overflow-hidden">
+      <div class="arena-panel-header flex items-center justify-between">
+        <h3 class="sc-title text-sm text-white">Inscripción al Torneo</h3>
+        <button @click="modalRegistro = false" class="text-slate-400 hover:text-white font-bold text-sm">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="p-4">
+        <div x-show="!torneo?.registro_abierto" class="bg-rival/20 border-2 border-rival rounded-[7px] p-3 text-center space-y-2">
+          <div class="sc-title text-xs text-red-300"><i class="fas fa-lock mr-1"></i>Registro Cerrado</div>
+          <p class="text-xs text-slate-300">Este torneo ya inició y no admite nuevas inscripciones públicas.</p>
+        </div>
+
+        <form x-show="torneo?.registro_abierto" @submit.prevent="registrarJugador(false)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Tu Nombre</label>
+            <input type="text" x-model="formRegistro.nombre_real" required placeholder="Ej. Paulino" class="arena-input w-full">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Nickname en Clash Royale</label>
+            <input type="text" x-model="formRegistro.nickname" required placeholder="Ej. pawax1400" class="arena-input w-full">
+          </div>
+          <button type="submit" :disabled="guardando" class="btn-arcade bg-corona border-corona-dark text-arena-base text-xs py-2.5 w-full">
+            <i class="fas mr-1" :class="guardando ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+            <span x-text="guardando ? 'Registrando...' : 'Registrarme en la Arena'"></span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
