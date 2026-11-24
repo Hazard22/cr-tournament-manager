@@ -21,34 +21,59 @@ export default async function handler(req, res) {
     
     // 2. Tabla de posiciones calculada dinámicamente desde la fase de LIGA
     const [tabla] = await pool.query(`
-      SELECT 
+      SELECT
         j.id,
         j.nombre_real,
         j.nickname,
         COUNT(p.id) AS PJ,
-        SUM(CASE WHEN p.ganador_id = j.id THEN 1 ELSE 0 END) AS PG,
-        SUM(CASE WHEN p.ganador_id IS NOT NULL AND p.ganador_id != j.id THEN 1 ELSE 0 END) AS PP,
-        SUM(
+        COALESCE(SUM(CASE WHEN p.ganador_id = j.id THEN 1 ELSE 0 END), 0) AS PG,
+        COALESCE(SUM(CASE WHEN p.ganador_id IS NOT NULL AND p.ganador_id != j.id THEN 1 ELSE 0 END), 0) AS PP,
+        COALESCE(SUM(
           (CASE WHEN p.set1_ganador_id = j.id THEN 1 ELSE 0 END) +
           (CASE WHEN p.set2_ganador_id = j.id THEN 1 ELSE 0 END) +
           (CASE WHEN p.set3_ganador_id = j.id THEN 1 ELSE 0 END)
-        ) AS SG,
-        SUM(
-          CASE 
+        ), 0) AS SG,
+        COALESCE(SUM(
+          CASE
+            WHEN p.jugador1_id = j.id THEN COALESCE(p.set1_j1_coronas, 0) + COALESCE(p.set2_j1_coronas, 0) + COALESCE(p.set3_j1_coronas, 0)
+            WHEN p.jugador2_id = j.id THEN COALESCE(p.set1_j2_coronas, 0) + COALESCE(p.set2_j2_coronas, 0) + COALESCE(p.set3_j2_coronas, 0)
+            ELSE 0
+          END
+        ), 0) AS CF,
+        COALESCE(SUM(
+          CASE
+            WHEN p.jugador1_id = j.id THEN COALESCE(p.set1_j2_coronas, 0) + COALESCE(p.set2_j2_coronas, 0) + COALESCE(p.set3_j2_coronas, 0)
+            WHEN p.jugador2_id = j.id THEN COALESCE(p.set1_j1_coronas, 0) + COALESCE(p.set2_j1_coronas, 0) + COALESCE(p.set3_j1_coronas, 0)
+            ELSE 0
+          END
+        ), 0) AS CC,
+        COALESCE(SUM(
+          CASE
+            WHEN p.jugador1_id = j.id THEN
+              (COALESCE(p.set1_j1_coronas, 0) + COALESCE(p.set2_j1_coronas, 0) + COALESCE(p.set3_j1_coronas, 0)) -
+              (COALESCE(p.set1_j2_coronas, 0) + COALESCE(p.set2_j2_coronas, 0) + COALESCE(p.set3_j2_coronas, 0))
+            WHEN p.jugador2_id = j.id THEN
+              (COALESCE(p.set1_j2_coronas, 0) + COALESCE(p.set2_j2_coronas, 0) + COALESCE(p.set3_j2_coronas, 0)) -
+              (COALESCE(p.set1_j1_coronas, 0) + COALESCE(p.set2_j1_coronas, 0) + COALESCE(p.set3_j1_coronas, 0))
+            ELSE 0
+          END
+        ), 0) AS DC,
+        COALESCE(SUM(
+          CASE
             WHEN p.jugador1_id = j.id THEN COALESCE(p.pts_j1, 0)
             WHEN p.jugador2_id = j.id THEN COALESCE(p.pts_j2, 0)
             ELSE 0
           END
-        ) AS PTS
+        ), 0) AS PTS
       FROM torneo_jugadores tj
       INNER JOIN jugadores j ON j.id = tj.jugador_id
-      LEFT JOIN partidos p ON p.torneo_id = tj.torneo_id 
+      LEFT JOIN partidos p ON p.torneo_id = tj.torneo_id
         AND p.estado = 'JUGADO'
         AND (p.jugador1_id = j.id OR p.jugador2_id = j.id)
         AND p.ronda_id IN (SELECT id FROM fases_rondas WHERE torneo_id = ? AND tipo_fase = 'LIGA')
       WHERE tj.torneo_id = ?
       GROUP BY j.id, j.nombre_real, j.nickname
-      ORDER BY PTS DESC, SG DESC, PG DESC, j.nickname ASC
+      ORDER BY PTS DESC, SG DESC, DC DESC, CF DESC, PG DESC, j.nickname ASC
     `, [torneoId, torneoId]);
 
     // 3. Fases y rondas
