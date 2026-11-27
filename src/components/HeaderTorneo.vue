@@ -3,14 +3,12 @@ defineProps({
   torneo: Object,
   torneosLista: Array,
   torneoIdActual: Number,
-  tabActiva: String,
   esAdmin: Boolean,
   cargando: Boolean
 });
 
 defineEmits([
   'cambiarTorneo',
-  'cambiarTab',
   'refrescar',
   'abrirRegistro',
   'abrirPin',
@@ -24,7 +22,7 @@ defineEmits([
       <!-- Identidad y Selector -->
       <div class="flex items-center gap-3">
         <img src="/ico/android-chrome-192x192.png" alt="Logo"
-             class="w-10 h-10 rounded-[7px] border-2 border-corona object-cover shrink-0">
+             class="w-10 h-10 rounded-[7px] border-2 border-corona object-cover shrink-0 md:hidden">
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="sc-title text-base sm:text-xl text-white leading-tight">
@@ -84,21 +82,5 @@ defineEmits([
         </div>
       </div>
     </div>
-
-    <!-- Pestañas de Navegación -->
-    <nav class="max-w-7xl mx-auto px-4 flex gap-1.5 overflow-x-auto">
-      <button @click="$emit('cambiarTab', 'tabla')" class="tab-btn text-xs sm:text-sm" :class="{ active: tabActiva === 'tabla' }">
-        <i class="fas fa-list-ol mr-1.5"></i>Tabla Posiciones
-      </button>
-      <button @click="$emit('cambiarTab', 'jornadas')" class="tab-btn text-xs sm:text-sm" :class="{ active: tabActiva === 'jornadas' }">
-        <i class="fas fa-shield-alt mr-1.5"></i>Jornadas
-      </button>
-      <button @click="$emit('cambiarTab', 'brackets')" class="tab-btn text-xs sm:text-sm" :class="{ active: tabActiva === 'brackets' }">
-        <i class="fas fa-sitemap mr-1.5"></i>Eliminatorias
-      </button>
-      <button v-if="esAdmin" @click="$emit('cambiarTab', 'admin')" class="tab-btn text-xs sm:text-sm" :class="{ active: tabActiva === 'admin' }">
-        <i class="fas fa-cogs mr-1.5"></i>Panel Control
-      </button>
-    </nav>
   </header>
 </template>

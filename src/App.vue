@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import HeaderTorneo from './components/HeaderTorneo.vue';
+import NavegacionTorneo from './components/NavegacionTorneo.vue';
 import TablaPosiciones from './components/TablaPosiciones.vue';
 import ListaJornadas from './components/ListaJornadas.vue';
 import CuadroBrackets from './components/CuadroBrackets.vue';
@@ -112,28 +113,33 @@ onMounted(() => {
 </script>
 
 <template>
-  <div>
-    <HeaderTorneo
-      :torneo="torneo"
-      :torneos-lista="torneosLista"
-      :torneo-id-actual="torneoIdActual"
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <NavegacionTorneo
       :tab-activa="tab"
       :es-admin="esAdmin"
-      :cargando="cargando"
-      @cambiar-torneo="cambiarTorneo"
       @cambiar-tab="tab = $event"
-      @refrescar="cargarDatos"
-      @abrir-registro="modalRegistro = true"
-      @abrir-pin="modalPin = true"
-      @cerrar-admin="cerrarAdmin"
     />
 
-    <ToastAlerta
-      :notificacion="notificacion"
-      @cerrar="notificacion.texto = ''"
-    />
+    <div class="flex-1 min-w-0 flex flex-col pb-20 md:pb-0">
+      <HeaderTorneo
+        :torneo="torneo"
+        :torneos-lista="torneosLista"
+        :torneo-id-actual="torneoIdActual"
+        :es-admin="esAdmin"
+        :cargando="cargando"
+        @cambiar-torneo="cambiarTorneo"
+        @refrescar="cargarDatos"
+        @abrir-registro="modalRegistro = true"
+        @abrir-pin="modalPin = true"
+        @cerrar-admin="cerrarAdmin"
+      />
 
-    <main class="max-w-7xl mx-auto px-4 py-5">
+      <ToastAlerta
+        :notificacion="notificacion"
+        @cerrar="notificacion.texto = ''"
+      />
+
+      <main class="w-full max-w-7xl mx-auto px-4 py-5 flex-1">
       <Transition name="fade-slide">
         <div v-if="cargando" class="arena-panel border-rey p-4 mb-4 flex items-center gap-3">
           <i class="fas fa-spinner fa-spin text-rey text-lg"></i>
@@ -190,6 +196,7 @@ onMounted(() => {
         @cambiar-tab="tab = $event"
       />
     </main>
+    </div>
 
     <!-- Modales -->
     <ModalPartido
