@@ -11,6 +11,8 @@ const emit = defineEmits(['cerrar', 'guardado', 'aviso']);
 const guardando = ref(false);
 const buscandoCr = ref(false);
 const batallasCr = ref([]);
+const dueloCr = ref(null);
+const fuenteSeleccionada = ref('');
 const modoCr = ref('');
 
 const form = reactive({
@@ -24,6 +26,8 @@ watch(
   () => props.partido,
   (p) => {
     batallasCr.value = [];
+    dueloCr.value = null;
+    fuenteSeleccionada.value = '';
     modoCr.value = '';
     if (!p) return;
     form.s1_j1 = p.set1_j1_coronas ?? null;
@@ -82,6 +86,46 @@ function formatearHora(fechaIso) {
   }
 }
 
+function aplicarSetsAlFormulario(sets, modoJuegoFallback = '') {
+  if (!sets || sets.length === 0) return;
+
+  form.s1_j1 = sets[0]?.j1_coronas ?? null;
+  form.s1_j2 = sets[0]?.j2_coronas ?? null;
+  form.s2_j1 = sets[1]?.j1_coronas ?? null;
+  form.s2_j2 = sets[1]?.j2_coronas ?? null;
+  form.s3_j1 = sets[2]?.j1_coronas ?? null;
+  form.s3_j2 = sets[2]?.j2_coronas ?? null;
+
+  if (resumenSerie.value.es2a0) {
+    form.s3_j1 = null;
+    form.s3_j2 = null;
+  }
+
+  const modo = sets[0]?.modo_juego || modoJuegoFallback;
+  if (modo) {
+    form.modo_juego = modo;
+  }
+}
+
+function seleccionarFuenteCr(fuente) {
+  if (fuente === 'duelo' && dueloCr.value) {
+    fuenteSeleccionada.value = 'duelo';
+    const setsDuelo = (dueloCr.value.sets || []).filter(s => !s.empate);
+    aplicarSetsAlFormulario(
+      setsDuelo.length > 0 ? setsDuelo : dueloCr.value.sets || [],
+      dueloCr.value.modo_juego
+    );
+    return;
+  }
+
+  if (fuente === 'normales' && batallasCr.value.length > 0) {
+    fuenteSeleccionada.value = 'normales';
+    const maxSets = props.partido?.mejor_de === 1 ? 1 : 3;
+    const setsNormales = batallasCr.value.filter(b => !b.empate).slice(-maxSets);
+    aplicarSetsAlFormulario(setsNormales);
+  }
+}
+
 async function buscarEnClashRoyale() {
   if (!props.partido?.id) return;
   buscandoCr.value = true;
@@ -93,25 +137,20 @@ async function buscarEnClashRoyale() {
     if (!res.ok) throw new Error(data.error || 'Error consultando Clash Royale');
 
     batallasCr.value = data.batallas || [];
+    dueloCr.value = data.dueloReciente || null;
     modoCr.value = data.modo || '';
+    fuenteSeleccionada.value = '';
 
-    const sets = data.setsSugeridos || [];
-    if (sets.length > 0) {
-      form.s1_j1 = sets[0]?.j1_coronas ?? null;
-      form.s1_j2 = sets[0]?.j2_coronas ?? null;
-      form.s2_j1 = sets[1]?.j1_coronas ?? null;
-      form.s2_j2 = sets[1]?.j2_coronas ?? null;
-      form.s3_j1 = sets[2]?.j1_coronas ?? null;
-      form.s3_j2 = sets[2]?.j2_coronas ?? null;
-
-      if (resumenSerie.value.es2a0) {
-        form.s3_j1 = null;
-        form.s3_j2 = null;
-      }
-
-      if (sets[0]?.modo_juego) {
-        form.modo_juego = sets[0].modo_juego;
-      }
+    if (dueloCr.value && batallasCr.value.length > 0) {
+      const ultimaNormal = batallasCr.value[batallasCr.value.length - 1];
+      const dueloMasReciente = dueloCr.value.timestamp >= (ultimaNormal?.timestamp || 0);
+      seleccionarFuenteCr(dueloMasReciente ? 'duelo' : 'normales');
+    } else if (dueloCr.value) {
+      seleccionarFuenteCr('duelo');
+    } else if (batallasCr.value.length > 0) {
+      const sets = data.setsSugeridos || [];
+      fuenteSeleccionada.value = 'normales';
+      aplicarSetsAlFormulario(sets);
     }
 
     emit('aviso', data.mensaje || 'Batallas obtenidas de Clash Royale');
@@ -199,27 +238,100 @@ async function guardar(limpiar = false) {
             </button>
           </div>
 
-          <div v-if="batallasCr.length > 0" class="space-y-1.5 pt-2 border-t border-arena-border">
+          <div v-if="dueloCr || batallasCr.length > 0" class="space-y-2.5 pt-2 border-t border-arena-border">
             <div class="flex items-center justify-between text-[10px] font-extrabold uppercase text-slate-400">
-              <span>Batallas encontradas ({{ batallasCr.length }})</span>
+              <span>
+                {{ dueloCr && batallasCr.length > 0
+                  ? 'Elige qué usar para rellenar los sets'
+                  : (dueloCr ? 'Duelo reciente encontrado' : `Batallas encontradas (${batallasCr.length})`) }}
+              </span>
               <span v-if="modoCr === 'prueba'" class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">
                 Modo Prueba
               </span>
             </div>
+
+            <!-- Opción 1: Duelo reciente -->
             <div
-              v-for="(b, idx) in batallasCr"
-              :key="b.battleTime || idx"
-              class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-arena-card border border-arena-border text-xs"
+              v-if="dueloCr"
+              @click="seleccionarFuenteCr('duelo')"
+              class="p-2.5 rounded bg-arena-card border-2 transition-colors space-y-1.5 cursor-pointer"
+              :class="fuenteSeleccionada === 'duelo' ? 'border-corona' : 'border-arena-border hover:border-slate-500'"
             >
-              <div class="min-w-0">
-                <span class="font-bold text-white tabular-nums">{{ b.j1_coronas }} - {{ b.j2_coronas }}</span>
-                <span class="text-slate-400 ml-1.5 text-[11px]">{{ b.modo_juego || b.type }}</span>
-                <span v-if="modoCr === 'prueba' && b.rival_nombre" class="text-sky-300 ml-1.5 text-[11px]">
-                  vs {{ b.rival_nombre }}
-                </span>
-                <span v-if="b.empate" class="text-rival ml-1.5 text-[10px] font-bold uppercase">(Empate)</span>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/40 text-[10px] font-extrabold uppercase shrink-0">
+                    Duelo
+                  </span>
+                  <span class="font-bold text-white text-xs tabular-nums">{{ dueloCr.j1_coronas }} - {{ dueloCr.j2_coronas }}</span>
+                  <span class="text-slate-400 text-[11px] truncate">{{ dueloCr.modo_juego }}</span>
+                  <span v-if="modoCr === 'prueba' && dueloCr.rival_nombre" class="text-sky-300 text-[11px] truncate">
+                    vs {{ dueloCr.rival_nombre }}
+                  </span>
+                </div>
+                <span class="text-[10px] text-slate-400 shrink-0">{{ formatearHora(dueloCr.fechaIso) }}</span>
               </div>
-              <span class="text-[10px] text-slate-400 shrink-0">{{ formatearHora(b.fechaIso) }}</span>
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5">
+                  <span
+                    v-for="(s, idx) in dueloCr.sets"
+                    :key="idx"
+                    class="px-2 py-0.5 rounded bg-arena-base border border-arena-border text-[11px] text-slate-200 tabular-nums"
+                  >
+                    Set {{ idx + 1 }}: <strong class="text-white">{{ s.j1_coronas }}-{{ s.j2_coronas }}</strong>
+                  </span>
+                </div>
+                <span
+                  class="text-[10px] font-extrabold uppercase"
+                  :class="fuenteSeleccionada === 'duelo' ? 'text-corona' : 'text-slate-400'"
+                >
+                  {{ fuenteSeleccionada === 'duelo' ? 'Seleccionado' : 'Usar Duelo' }}
+                </span>
+              </div>
+
+              <div v-if="!dueloCr.coronasExactas" class="text-[10px] text-amber-300/90">
+                Sin detalle de rounds en la API; coronas estimadas según sets ganados.
+              </div>
+            </div>
+
+            <!-- Opción 2: Últimos combates normales (no duelo) -->
+            <div
+              v-if="batallasCr.length > 0"
+              @click="seleccionarFuenteCr('normales')"
+              class="p-2.5 rounded bg-arena-card border-2 transition-colors space-y-1.5"
+              :class="[
+                dueloCr ? 'cursor-pointer' : '',
+                dueloCr && fuenteSeleccionada === 'normales' ? 'border-rey' : 'border-arena-border',
+                dueloCr && fuenteSeleccionada !== 'normales' ? 'hover:border-slate-500' : ''
+              ]"
+            >
+              <div v-if="dueloCr" class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-slate-200">
+                  Últimos {{ batallasCr.length }} combates (no duelo)
+                </span>
+                <span
+                  class="text-[10px] font-extrabold uppercase"
+                  :class="fuenteSeleccionada === 'normales' ? 'text-blue-300' : 'text-slate-400'"
+                >
+                  {{ fuenteSeleccionada === 'normales' ? 'Seleccionado' : 'Usar Normales' }}
+                </span>
+              </div>
+
+              <div
+                v-for="(b, idx) in batallasCr"
+                :key="b.battleTime || idx"
+                class="flex items-center justify-between gap-2 px-2 py-1 rounded bg-arena-base border border-arena-border text-xs"
+              >
+                <div class="min-w-0">
+                  <span class="font-bold text-white tabular-nums">{{ b.j1_coronas }} - {{ b.j2_coronas }}</span>
+                  <span class="text-slate-400 ml-1.5 text-[11px]">{{ b.modo_juego || b.type }}</span>
+                  <span v-if="modoCr === 'prueba' && b.rival_nombre" class="text-sky-300 ml-1.5 text-[11px]">
+                    vs {{ b.rival_nombre }}
+                  </span>
+                  <span v-if="b.empate" class="text-rival ml-1.5 text-[10px] font-bold uppercase">(Empate)</span>
+                </div>
+                <span class="text-[10px] text-slate-400 shrink-0">{{ formatearHora(b.fechaIso) }}</span>
+              </div>
             </div>
           </div>
         </div>

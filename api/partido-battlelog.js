@@ -13,6 +13,25 @@ function parsearBattleTime(raw) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+function esBatallaDuelo(b) {
+  const tipo = String(b.type || '').toLowerCase();
+  const modo = String(b.gameMode?.name || '').toLowerCase();
+  const tieneRounds = Array.isArray(b.team?.[0]?.rounds) && b.team[0].rounds.length > 0;
+  return tieneRounds || tipo.includes('duel') || modo.includes('duel');
+}
+
+function calcularCoronasContraRival(roundRival) {
+  if (!roundRival) return 0;
+  const kingHp = roundRival.kingTowerHitPoints;
+  if (kingHp === undefined || kingHp === null || Number(kingHp) <= 0) {
+    return 3;
+  }
+  const princesasVivas = Array.isArray(roundRival.princessTowersHitPoints)
+    ? roundRival.princessTowersHitPoints.length
+    : 0;
+  return Math.max(0, Math.min(2, 2 - princesasVivas));
+}
+
 function mapearBatalla(b) {
   const c1 = Number(b.team?.[0]?.crowns ?? 0);
   const c2 = Number(b.opponent?.[0]?.crowns ?? 0);
@@ -29,6 +48,69 @@ function mapearBatalla(b) {
     rival_nombre: b.opponent?.[0]?.name || '',
     rival_tag: b.opponent?.[0]?.tag || '',
     empate: c1 === c2
+  };
+}
+
+function mapearDuelo(b, maxSets) {
+  const base = mapearBatalla(b);
+  const teamRounds = Array.isArray(b.team?.[0]?.rounds) ? b.team[0].rounds : [];
+  const oppRounds = Array.isArray(b.opponent?.[0]?.rounds) ? b.opponent[0].rounds : [];
+  const totalRounds = Math.min(teamRounds.length, oppRounds.length);
+
+  let sets = [];
+  let coronasExactas = false;
+
+  if (totalRounds > 0) {
+    coronasExactas = true;
+    for (let i = 0; i < totalRounds; i++) {
+      const c1Round = calcularCoronasContraRival(oppRounds[i]);
+      const c2Round = calcularCoronasContraRival(teamRounds[i]);
+      sets.push({
+        j1_coronas: c1Round,
+        j2_coronas: c2Round,
+        empate: c1Round === c2Round,
+        modo_juego: base.modo_juego || 'Duel'
+      });
+    }
+  } else {
+    // Respaldo si la API no devolvió detalle de rounds: reconstruir sets según marcador de duelo
+    const w1 = Math.max(0, Math.min(3, base.j1_coronas));
+    const w2 = Math.max(0, Math.min(3, base.j2_coronas));
+    const ganoJ1 = w1 >= w2;
+    let r1 = w1;
+    let r2 = w2;
+    while (r1 > 0 || r2 > 0) {
+      if (ganoJ1) {
+        if (r2 > 0 && r1 === 1) {
+          sets.push({ j1_coronas: 0, j2_coronas: 1, empate: false, modo_juego: base.modo_juego || 'Duel' });
+          r2--;
+        } else if (r1 > 0) {
+          sets.push({ j1_coronas: 1, j2_coronas: 0, empate: false, modo_juego: base.modo_juego || 'Duel' });
+          r1--;
+        } else {
+          sets.push({ j1_coronas: 0, j2_coronas: 1, empate: false, modo_juego: base.modo_juego || 'Duel' });
+          r2--;
+        }
+      } else {
+        if (r1 > 0 && r2 === 1) {
+          sets.push({ j1_coronas: 1, j2_coronas: 0, empate: false, modo_juego: base.modo_juego || 'Duel' });
+          r1--;
+        } else if (r2 > 0) {
+          sets.push({ j1_coronas: 0, j2_coronas: 1, empate: false, modo_juego: base.modo_juego || 'Duel' });
+          r2--;
+        } else {
+          sets.push({ j1_coronas: 1, j2_coronas: 0, empate: false, modo_juego: base.modo_juego || 'Duel' });
+          r1--;
+        }
+      }
+    }
+  }
+
+  return {
+    ...base,
+    esDuelo: true,
+    coronasExactas,
+    sets: sets.slice(0, maxSets)
   };
 }
 
@@ -82,16 +164,20 @@ export default async function handler(req, res) {
     const maxSets = Number(partido.mejor_de) === 1 ? 1 : 3;
 
     // =========================================================================
-    // AMBIENTE DE PRUEBA: tomar las últimas batallas 1v1 del jugador 1 (1 o 3 según mejor_de)
+    // AMBIENTE DE PRUEBA: tomar el duelo más reciente (si existe) y las últimas batallas 1v1 no-duelo
     // =========================================================================
     if (!esProduccion) {
-      const ultimas1v1 = battlelog
-        .filter(b => b.team?.length === 1 && b.opponent?.length === 1)
+      const batallas1v1 = battlelog.filter(b => b.team?.length === 1 && b.opponent?.length === 1);
+      const dueloRaw = batallas1v1.find(esBatallaDuelo) || null;
+      const dueloReciente = dueloRaw ? mapearDuelo(dueloRaw, maxSets) : null;
+
+      const ultimas1v1 = batallas1v1
+        .filter(b => !esBatallaDuelo(b))
         .slice(0, maxSets)
         .map(mapearBatalla)
         .sort((a, b) => a.timestamp - b.timestamp);
 
-      if (ultimas1v1.length === 0) {
+      if (!dueloReciente && ultimas1v1.length === 0) {
         return res.status(404).json({
           error: `No se encontraron batallas 1v1 recientes para ${partido.j1_nick}.`
         });
@@ -99,15 +185,22 @@ export default async function handler(req, res) {
 
       const setsSugeridos = ultimas1v1.filter(b => !b.empate).slice(-maxSets);
 
+      let mensaje = `Se cargaron las últimas ${ultimas1v1.length} batalla(s) del Jugador 1 (modo prueba).`;
+      if (dueloReciente && ultimas1v1.length > 0) {
+        mensaje = 'Se encontró un Duelo reciente y batallas normales (modo prueba). Elige cuál usar.';
+      } else if (dueloReciente) {
+        mensaje = 'Se cargó el Duelo reciente del Jugador 1 (modo prueba).';
+      } else if (setsSugeridos.length === 0) {
+        mensaje = 'Las batallas recientes encontradas en modo prueba terminaron en empate.';
+      }
+
       return res.status(200).json({
         ok: true,
         modo: 'prueba',
         batallas: ultimas1v1,
         setsSugeridos,
-        mensaje:
-          setsSugeridos.length === 0
-            ? 'Las batallas recientes encontradas en modo prueba terminaron en empate.'
-            : `Se cargaron las últimas ${ultimas1v1.length} batalla(s) del Jugador 1 (modo prueba).`
+        dueloReciente,
+        mensaje
       });
     }
 
@@ -127,50 +220,73 @@ export default async function handler(req, res) {
 
     const TIPOS_AMISTOSOS = new Set(['friendly', 'clanMate', 'tournament']);
 
-    const batallasValidas = battlelog
-      .filter(b => {
-        if (b.team?.length !== 1 || b.opponent?.length !== 1) return false;
-        if (!TIPOS_AMISTOSOS.has(b.type)) return false;
+    const batallasValidasRaw = battlelog.filter(b => {
+      if (b.team?.length !== 1 || b.opponent?.length !== 1) return false;
+      if (!TIPOS_AMISTOSOS.has(b.type)) return false;
 
-        const tagRival = normalizarTag(b.opponent[0]?.tag || '');
-        if (tagRival !== tagJ2Normalizado) return false;
+      const tagRival = normalizarTag(b.opponent[0]?.tag || '');
+      if (tagRival !== tagJ2Normalizado) return false;
 
-        const fecha = parsearBattleTime(b.battleTime);
-        if (fechaMinTorneo && (!fecha || fecha.getTime() < fechaMinTorneo)) return false;
+      const fecha = parsearBattleTime(b.battleTime);
+      if (fechaMinTorneo && (!fecha || fecha.getTime() < fechaMinTorneo)) return false;
 
-        return true;
-      })
+      return true;
+    });
+
+    const duelosValidados = batallasValidasRaw
+      .filter(esBatallaDuelo)
+      .map(b => mapearDuelo(b, maxSets))
+      .sort((a, b) => a.timestamp - b.timestamp);
+
+    const dueloReciente = duelosValidados.length > 0
+      ? duelosValidados[duelosValidados.length - 1]
+      : null;
+
+    const batallasNormales = batallasValidasRaw
+      .filter(b => !esBatallaDuelo(b))
       .map(mapearBatalla)
       .sort((a, b) => a.timestamp - b.timestamp);
 
-    if (batallasValidas.length === 0) {
+    if (!dueloReciente && batallasNormales.length === 0) {
       return res.status(404).json({
         error: `No se encontraron batallas amistosas recientes entre ${partido.j1_nick} y ${partido.j2_nick}.`
       });
     }
 
-    // Agrupar en sesiones (máximo 25 min entre sets) y tomar la sesión más reciente
-    const MAX_GAP_MS = 25 * 60 * 1000;
-    const sesiones = [];
-    for (const bat of batallasValidas) {
-      const ultimaSesion = sesiones[sesiones.length - 1];
-      if (!ultimaSesion || bat.timestamp - ultimaSesion[ultimaSesion.length - 1].timestamp > MAX_GAP_MS) {
-        sesiones.push([bat]);
-      } else {
-        ultimaSesion.push(bat);
+    let batallasRecientes = [];
+    if (batallasNormales.length > 0) {
+      // Agrupar en sesiones (máximo 25 min entre sets) y tomar la sesión más reciente
+      const MAX_GAP_MS = 25 * 60 * 1000;
+      const sesiones = [];
+      for (const bat of batallasNormales) {
+        const ultimaSesion = sesiones[sesiones.length - 1];
+        if (!ultimaSesion || bat.timestamp - ultimaSesion[ultimaSesion.length - 1].timestamp > MAX_GAP_MS) {
+          sesiones.push([bat]);
+        } else {
+          ultimaSesion.push(bat);
+        }
       }
+
+      const sesionReciente = sesiones[sesiones.length - 1];
+      batallasRecientes = sesionReciente.slice(-maxSets);
     }
 
-    const sesionReciente = sesiones[sesiones.length - 1];
-    const batallasRecientes = sesionReciente.slice(-maxSets);
     const setsSugeridos = batallasRecientes.filter(b => !b.empate);
+
+    let mensaje = `Se encontraron ${batallasRecientes.length} batalla(s) recientes entre ${partido.j1_nick} y ${partido.j2_nick}.`;
+    if (dueloReciente && batallasRecientes.length > 0) {
+      mensaje = `Se encontró un Duelo reciente y ${batallasRecientes.length} batalla(s) normales. Elige cuál usar.`;
+    } else if (dueloReciente) {
+      mensaje = `Se encontró un Duelo reciente entre ${partido.j1_nick} y ${partido.j2_nick}.`;
+    }
 
     return res.status(200).json({
       ok: true,
       modo: 'produccion',
       batallas: batallasRecientes,
       setsSugeridos,
-      mensaje: `Se encontraron ${batallasRecientes.length} batalla(s) recientes entre ${partido.j1_nick} y ${partido.j2_nick}.`
+      dueloReciente,
+      mensaje
     });
   } catch (error) {
     console.error('Error en /api/partido-battlelog:', error);

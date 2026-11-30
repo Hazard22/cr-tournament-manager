@@ -206,9 +206,9 @@ onMounted(cargarJugadores);
       </h2>
 
       <div class="grid md:grid-cols-2 gap-4 items-start">
-        <div class="space-y-3">
-          <div class="flex items-center justify-between gap-3 bg-arena-base p-3 rounded-[7px] border-2 border-arena-border">
-            <div>
+        <div class="space-y-3 min-w-0">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-arena-base p-3 rounded-[7px] border-2 border-arena-border">
+            <div class="min-w-0">
               <div class="text-sm font-bold text-white">Registro público por enlace</div>
               <div class="text-xs text-slate-400">
                 {{ torneo?.registro_abierto ? 'Cualquier amigo puede anotarse' : 'Cerrado (solo tú puedes agregar)' }}
@@ -218,7 +218,7 @@ onMounted(cargarJugadores);
               type="button"
               @click="toggleRegistro"
               :disabled="cargandoInscripcion"
-              class="btn-arcade text-xs px-3.5 py-2 text-white shrink-0"
+              class="btn-arcade text-xs px-3.5 py-2 text-white shrink-0 w-full sm:w-auto"
               :class="torneo?.registro_abierto ? 'bg-rival border-rival-dark' : 'bg-rey border-rey-dark'"
             >
               <i class="fas mr-1" :class="cargandoInscripcion ? 'fa-spinner fa-spin' : (torneo?.registro_abierto ? 'fa-lock' : 'fa-unlock')"></i>
@@ -226,12 +226,12 @@ onMounted(cargarJugadores);
             </button>
           </div>
 
-          <div class="text-xs bg-arena-alt p-2.5 rounded border border-arena-border flex items-center justify-between gap-2">
-            <span class="truncate text-slate-300">{{ enlacePublico }}</span>
+          <div class="text-xs bg-arena-alt p-2.5 rounded border border-arena-border flex items-center justify-between gap-2 min-w-0">
+            <span class="truncate text-slate-300 min-w-0 flex-1">{{ enlacePublico }}</span>
             <button
               type="button"
               @click="copiarEnlace"
-              class="px-2.5 py-1 rounded bg-arena-base border border-arena-border font-bold text-corona shrink-0 cursor-pointer hover:border-corona/60"
+              class="px-2.5 py-1.5 rounded bg-arena-base border border-arena-border font-bold text-corona shrink-0 cursor-pointer hover:border-corona/60"
             >
               <i class="fas fa-copy mr-1"></i>Copiar Link
             </button>
@@ -288,95 +288,155 @@ onMounted(cargarJugadores);
               v-model="busqueda"
               type="text"
               placeholder="Buscar nick, nombre o #tag..."
-              class="arena-input w-full pl-8 pr-3 py-1.5 text-xs"
+              class="arena-input w-full pl-8 pr-8 py-2 sm:py-1.5 text-xs"
             >
+            <button
+              v-if="busqueda"
+              type="button"
+              @click="busqueda = ''"
+              title="Limpiar búsqueda"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5 cursor-pointer"
+            >
+              <i class="fas fa-times text-xs"></i>
+            </button>
           </div>
           <button
             type="button"
             @click="cargarJugadores"
             :disabled="cargando"
             title="Recargar lista"
-            class="px-3 py-1.5 rounded-[6px] bg-arena-base border-2 border-arena-border text-slate-300 hover:text-white text-xs cursor-pointer"
+            class="px-3 py-2 sm:py-1.5 rounded-[6px] bg-arena-base border-2 border-arena-border text-slate-300 hover:text-white text-xs cursor-pointer shrink-0"
           >
             <i class="fas fa-sync-alt" :class="{ 'fa-spin text-corona': cargando }"></i>
           </button>
         </div>
       </div>
 
-      <!-- Tabla de Jugadores -->
+      <!-- Lista / Tabla de Jugadores -->
       <CargandoEmote v-if="cargando" />
 
-      <div v-else class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="bg-arena-base/70 border-b-2 border-arena-border text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-              <th class="py-3 px-4">#</th>
-              <th class="py-3 px-4">Nickname</th>
-              <th class="py-3 px-4">Nombre Real</th>
-              <th class="py-3 px-4">Player Tag</th>
-              <th class="py-3 px-4 text-center hidden sm:table-cell">Duelos (G/J)</th>
-              <th class="py-3 px-4 text-right">Acciones</th>
-            </tr>
-          </thead>
+      <template v-else>
+        <!-- Vista Móvil (Tarjetas sin scroll horizontal) -->
+        <div class="md:hidden divide-y divide-arena-border/60">
+          <div v-if="jugadoresFiltrados.length === 0" class="py-8 px-4 text-center text-slate-400 text-xs font-semibold">
+            No se encontraron jugadores{{ busqueda ? ` para "${busqueda}"` : ' inscritos en este torneo' }}.
+          </div>
 
-          <tbody class="divide-y divide-arena-border/60 text-sm">
-            <tr v-if="jugadoresFiltrados.length === 0">
-              <td colspan="6" class="py-8 text-center text-slate-400 text-xs font-semibold">
-                No se encontraron jugadores{{ busqueda ? ` para "${busqueda}"` : ' inscritos en este torneo' }}.
-              </td>
-            </tr>
+          <div
+            v-for="(j, idx) in jugadoresFiltrados"
+            :key="`mob-${j.id}`"
+            @click="abrirDetalle(j)"
+            class="p-3.5 hover:bg-arena-alt/45 active:bg-arena-alt/70 transition-colors space-y-2 cursor-pointer"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-bold text-slate-400 tabular-nums shrink-0">#{{ idx + 1 }}</span>
+                <span class="font-extrabold text-white text-sm truncate">{{ j.nickname }}</span>
+              </div>
+              <button
+                type="button"
+                @click.stop="abrirDetalle(j)"
+                class="btn-arcade bg-rey border-rey-dark text-white text-[11px] px-3 py-1.5 inline-flex items-center gap-1.5 shrink-0"
+              >
+                <i class="fas fa-user-edit"></i>
+                <span>Detalles</span>
+              </button>
+            </div>
 
-            <tr
-              v-for="(j, idx) in jugadoresFiltrados"
-              :key="j.id"
-              class="hover:bg-arena-alt/45 transition-colors"
-            >
-              <td class="py-3 px-4 text-xs font-bold text-slate-400 tabular-nums">
-                {{ idx + 1 }}
-              </td>
-              <td class="py-3 px-4">
-                <span class="font-extrabold text-white">{{ j.nickname }}</span>
-              </td>
-              <td class="py-3 px-4 text-slate-300 font-medium">
-                {{ j.nombre_real }}
-              </td>
-              <td class="py-3 px-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span class="text-slate-300 font-medium truncate">{{ j.nombre_real }}</span>
                 <span
                   v-if="j.player_tag"
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-arena-base border border-arena-border font-mono text-xs font-bold text-sky-300"
+                  class="inline-flex items-center px-2 py-0.5 rounded bg-arena-base border border-arena-border font-mono text-[11px] font-bold text-sky-300"
                 >
                   {{ j.player_tag }}
                 </span>
-                <span v-else class="text-xs italic text-slate-500">Sin tag</span>
-              </td>
-              <td class="py-3 px-4 text-center hidden sm:table-cell tabular-nums text-xs font-bold text-slate-300">
-                <span class="text-corona">{{ j.victorias || 0 }}</span>
+                <span v-else class="text-[11px] italic text-slate-500">Sin tag</span>
+              </div>
+
+              <div class="tabular-nums text-[11px] font-bold text-slate-300 shrink-0 bg-arena-base px-2 py-0.5 rounded border border-arena-border">
+                <span class="text-corona">{{ j.victorias || 0 }}G</span>
                 <span class="text-slate-500"> / </span>
-                <span>{{ j.partidos_jugados || 0 }}</span>
-              </td>
-              <td class="py-3 px-4 text-right">
-                <button
-                  type="button"
-                  @click="abrirDetalle(j)"
-                  class="btn-arcade bg-rey border-rey-dark text-white text-[11px] px-3 py-1.5 inline-flex items-center gap-1.5"
-                >
-                  <i class="fas fa-user-edit"></i>
-                  <span>Detalles</span>
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                <span>{{ j.partidos_jugados || 0 }}J</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vista Escritorio (Tabla) -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-arena-base/70 border-b-2 border-arena-border text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                <th class="py-3 px-4">#</th>
+                <th class="py-3 px-4">Nickname</th>
+                <th class="py-3 px-4">Nombre Real</th>
+                <th class="py-3 px-4">Player Tag</th>
+                <th class="py-3 px-4 text-center">Duelos (G/J)</th>
+                <th class="py-3 px-4 text-right">Acciones</th>
+              </tr>
+            </thead>
+
+            <tbody class="divide-y divide-arena-border/60 text-sm">
+              <tr v-if="jugadoresFiltrados.length === 0">
+                <td colspan="6" class="py-8 text-center text-slate-400 text-xs font-semibold">
+                  No se encontraron jugadores{{ busqueda ? ` para "${busqueda}"` : ' inscritos en este torneo' }}.
+                </td>
+              </tr>
+
+              <tr
+                v-for="(j, idx) in jugadoresFiltrados"
+                :key="j.id"
+                class="hover:bg-arena-alt/45 transition-colors"
+              >
+                <td class="py-3 px-4 text-xs font-bold text-slate-400 tabular-nums">
+                  {{ idx + 1 }}
+                </td>
+                <td class="py-3 px-4">
+                  <span class="font-extrabold text-white">{{ j.nickname }}</span>
+                </td>
+                <td class="py-3 px-4 text-slate-300 font-medium">
+                  {{ j.nombre_real }}
+                </td>
+                <td class="py-3 px-4">
+                  <span
+                    v-if="j.player_tag"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-arena-base border border-arena-border font-mono text-xs font-bold text-sky-300"
+                  >
+                    {{ j.player_tag }}
+                  </span>
+                  <span v-else class="text-xs italic text-slate-500">Sin tag</span>
+                </td>
+                <td class="py-3 px-4 text-center tabular-nums text-xs font-bold text-slate-300">
+                  <span class="text-corona">{{ j.victorias || 0 }}</span>
+                  <span class="text-slate-500"> / </span>
+                  <span>{{ j.partidos_jugados || 0 }}</span>
+                </td>
+                <td class="py-3 px-4 text-right">
+                  <button
+                    type="button"
+                    @click="abrirDetalle(j)"
+                    class="btn-arcade bg-rey border-rey-dark text-white text-[11px] px-3 py-1.5 inline-flex items-center gap-1.5"
+                  >
+                    <i class="fas fa-user-edit"></i>
+                    <span>Detalles</span>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
     </div>
 
     <!-- Modal Detalles / Edición de Jugador -->
     <div
       v-if="jugadorSeleccionado"
-      class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50"
+      class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50 overflow-y-auto"
       @click.self="cerrarDetalle"
     >
-      <form @submit.prevent="guardarCambios" class="arena-panel max-w-md w-full overflow-hidden">
+      <form @submit.prevent="guardarCambios" class="arena-panel max-w-md w-full overflow-hidden my-auto">
         <div class="arena-panel-header flex items-center justify-between">
           <div class="flex items-center gap-2">
             <i class="fas fa-id-card text-corona"></i>
@@ -385,7 +445,7 @@ onMounted(cargarJugadores);
           <button
             type="button"
             @click="cerrarDetalle"
-            class="text-slate-400 hover:text-white font-bold text-sm cursor-pointer"
+            class="text-slate-400 hover:text-white font-bold text-sm p-1 cursor-pointer"
           >
             <i class="fas fa-times"></i>
           </button>
@@ -452,19 +512,19 @@ onMounted(cargarJugadores);
             >
           </div>
 
-          <div class="flex items-center justify-end gap-2 pt-2 border-t border-arena-border">
+          <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-2 border-t border-arena-border">
             <button
               type="button"
               @click="cerrarDetalle"
               :disabled="guardando"
-              class="px-3.5 py-2 rounded-[7px] bg-arena-alt border-2 border-arena-border text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+              class="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 rounded-[7px] bg-arena-alt border-2 border-arena-border text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               :disabled="guardando"
-              class="btn-arcade bg-corona border-corona-dark text-arena-base text-xs px-4 py-2 flex items-center gap-1.5"
+              class="btn-arcade bg-corona border-corona-dark text-arena-base text-xs px-4 py-2.5 sm:py-2 w-full sm:w-auto flex items-center justify-center gap-1.5"
             >
               <i class="fas" :class="guardando ? 'fa-spinner fa-spin' : 'fa-save'"></i>
               <span>{{ guardando ? 'Guardando...' : 'Guardar Cambios' }}</span>
