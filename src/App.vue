@@ -1,20 +1,26 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import HeaderTorneo from './components/HeaderTorneo.vue';
+import ListaTorneos from './components/ListaTorneos.vue';
+import CrearTorneo from './components/CrearTorneo.vue';
 import NavegacionTorneo from './components/NavegacionTorneo.vue';
 import TablaPosiciones from './components/TablaPosiciones.vue';
 import ListaJornadas from './components/ListaJornadas.vue';
 import CuadroBrackets from './components/CuadroBrackets.vue';
-import PanelAdmin from './components/PanelAdmin.vue';
+import AdminJugadores from './components/AdminJugadores.vue';
 import ModalPartido from './components/ModalPartido.vue';
 import ModalPin from './components/ModalPin.vue';
 import ModalRegistro from './components/ModalRegistro.vue';
 import ToastAlerta from './components/ToastAlerta.vue';
+import CargandoEmote from './components/CargandoEmote.vue';
 
-const cargando = ref(true);
+const vistaActual = ref('lista');
+const cargando = ref(false);
+const cargandoLista = ref(false);
 const guardando = ref(false);
 const tab = ref('tabla');
 
+const torneosCatalogo = ref([]);
 const torneo = ref(null);
 const torneosLista = ref([]);
 const torneoIdActual = ref(null);
@@ -38,6 +44,20 @@ function mostrarAviso(texto, tipo = 'ok') {
   }, 4500);
 }
 
+async function cargarTorneosLista() {
+  cargandoLista.value = true;
+  try {
+    const res = await fetch('/api/torneos');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Error cargando torneos');
+    torneosCatalogo.value = data.torneos || [];
+  } catch (err) {
+    mostrarAviso(err.message, 'error');
+  } finally {
+    cargandoLista.value = false;
+  }
+}
+
 async function cargarDatos() {
   cargando.value = true;
   try {
@@ -59,6 +79,21 @@ async function cargarDatos() {
   }
 }
 
+async function seleccionarTorneo(nuevoId) {
+  vistaActual.value = 'torneo';
+  tab.value = 'tabla';
+  await cambiarTorneo(nuevoId);
+}
+
+async function volverATorneos() {
+  vistaActual.value = 'lista';
+  torneoIdActual.value = null;
+  const url = new URL(window.location);
+  url.searchParams.delete('torneo');
+  window.history.replaceState({}, '', url);
+  await cargarTorneosLista();
+}
+
 async function cambiarTorneo(nuevoId) {
   torneoIdActual.value = nuevoId;
   const url = new URL(window.location);
@@ -76,7 +111,8 @@ function activarAdmin(pin) {
 function cerrarAdmin() {
   adminPin.value = '';
   sessionStorage.removeItem('cr_admin_pin');
-  if (tab.value === 'admin') tab.value = 'tabla';
+  if (vistaActual.value === 'crear-torneo') vistaActual.value = 'lista';
+  if (tab.value === 'jugadores') tab.value = 'tabla';
 }
 
 async function poblarLlaves() {
@@ -105,19 +141,48 @@ onMounted(() => {
   if (pinGuardado) adminPin.value = pinGuardado;
 
   const params = new URLSearchParams(window.location.search);
-  if (params.get('torneo')) torneoIdActual.value = Number(params.get('torneo'));
-  if (params.get('registro') === '1') modalRegistro.value = true;
+  const torneoParam = params.get('torneo');
+  const registroParam = params.get('registro') === '1';
 
-  cargarDatos();
+  if (torneoParam || registroParam) {
+    if (torneoParam) torneoIdActual.value = Number(torneoParam);
+    if (registroParam) modalRegistro.value = true;
+    vistaActual.value = 'torneo';
+    cargarDatos();
+  } else {
+    vistaActual.value = 'lista';
+    cargarTorneosLista();
+  }
 });
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col md:flex-row">
+  <ListaTorneos
+    v-if="vistaActual === 'lista'"
+    :torneos="torneosCatalogo"
+    :cargando="cargandoLista"
+    :es-admin="esAdmin"
+    @seleccionar-torneo="seleccionarTorneo"
+    @crear-torneo="vistaActual = 'crear-torneo'"
+    @refrescar="cargarTorneosLista"
+    @abrir-pin="modalPin = true"
+    @cerrar-admin="cerrarAdmin"
+  />
+
+  <CrearTorneo
+    v-else-if="vistaActual === 'crear-torneo' && esAdmin"
+    :admin-pin="adminPin"
+    @volver="volverATorneos"
+    @torneo-creado="seleccionarTorneo"
+    @aviso="mostrarAviso"
+  />
+
+  <div v-else class="min-h-screen flex flex-col md:flex-row">
     <NavegacionTorneo
       :tab-activa="tab"
       :es-admin="esAdmin"
       @cambiar-tab="tab = $event"
+      @volver-lista="volverATorneos"
     />
 
     <div class="flex-1 min-w-0 flex flex-col pb-20 md:pb-0">
@@ -128,25 +193,14 @@ onMounted(() => {
         :es-admin="esAdmin"
         :cargando="cargando"
         @cambiar-torneo="cambiarTorneo"
+        @volver-lista="volverATorneos"
         @refrescar="cargarDatos"
         @abrir-registro="modalRegistro = true"
         @abrir-pin="modalPin = true"
         @cerrar-admin="cerrarAdmin"
       />
 
-      <ToastAlerta
-        :notificacion="notificacion"
-        @cerrar="notificacion.texto = ''"
-      />
-
       <main class="w-full max-w-7xl mx-auto px-4 py-5 flex-1">
-      <Transition name="fade-slide">
-        <div v-if="cargando" class="arena-panel border-rey p-4 mb-4 flex items-center gap-3">
-          <i class="fas fa-spinner fa-spin text-rey text-lg"></i>
-          <span class="text-sm font-bold text-blue-200">Sincronizando datos de la arena con Layerbase...</span>
-        </div>
-      </Transition>
-
       <div v-if="notificacion.texto"
            class="mb-4 p-3 rounded-[7px] border-2 text-sm font-bold flex items-center justify-between"
            :class="notificacion.tipo === 'error' ? 'bg-rival/20 border-rival text-red-200' : 'bg-rey/20 border-rey text-blue-200'">
@@ -157,8 +211,10 @@ onMounted(() => {
         <button @click="notificacion.texto = ''" class="text-xs uppercase underline ml-4 cursor-pointer">Cerrar</button>
       </div>
 
+      <CargandoEmote v-if="cargando && tab !== 'jugadores'" />
+
       <TablaPosiciones
-        v-if="tab === 'tabla'"
+        v-else-if="tab === 'tabla'"
         :tabla="tabla"
         :tiene-repechaje="torneo?.tiene_repechaje"
         :cargando="cargando"
@@ -182,18 +238,12 @@ onMounted(() => {
         @poblar-llaves="poblarLlaves"
       />
 
-      <PanelAdmin
-        v-else-if="tab === 'admin' && esAdmin && torneo"
+      <AdminJugadores
+        v-else-if="tab === 'jugadores' && esAdmin && torneo"
         :torneo="torneo"
-        :total-inscritos="tabla.length"
-        :total-partidos="partidos.length"
         :admin-pin="adminPin"
-        :guardando="guardando"
-        @recargar="cargarDatos"
-        @torneo-creado="cambiarTorneo"
-        @poblar-llaves="poblarLlaves"
+        @actualizado="cargarDatos"
         @aviso="mostrarAviso"
-        @cambiar-tab="tab = $event"
       />
     </main>
     </div>
@@ -207,13 +257,6 @@ onMounted(() => {
       @aviso="mostrarAviso"
     />
 
-    <ModalPin
-      :abierto="modalPin"
-      @cerrar="modalPin = false"
-      @autenticado="activarAdmin"
-      @aviso="mostrarAviso"
-    />
-
     <ModalRegistro
       v-if="torneo"
       :abierto="modalRegistro"
@@ -224,4 +267,16 @@ onMounted(() => {
       @aviso="mostrarAviso"
     />
   </div>
+
+  <ToastAlerta
+    :notificacion="notificacion"
+    @cerrar="notificacion.texto = ''"
+  />
+
+  <ModalPin
+    :abierto="modalPin"
+    @cerrar="modalPin = false"
+    @autenticado="activarAdmin"
+    @aviso="mostrarAviso"
+  />
 </template>

@@ -9,6 +9,10 @@ const props = defineProps({
 const emit = defineEmits(['cerrar', 'guardado', 'aviso']);
 
 const guardando = ref(false);
+const buscandoCr = ref(false);
+const batallasCr = ref([]);
+const modoCr = ref('');
+
 const form = reactive({
   s1_j1: null, s1_j2: null,
   s2_j1: null, s2_j2: null,
@@ -19,6 +23,8 @@ const form = reactive({
 watch(
   () => props.partido,
   (p) => {
+    batallasCr.value = [];
+    modoCr.value = '';
     if (!p) return;
     form.s1_j1 = p.set1_j1_coronas ?? null;
     form.s1_j2 = p.set1_j2_coronas ?? null;
@@ -59,6 +65,60 @@ function elegirCoronas(numSet, jugadorNum, coronas) {
   if (resumenSerie.value.es2a0) {
     form.s3_j1 = null;
     form.s3_j2 = null;
+  }
+}
+
+function formatearHora(fechaIso) {
+  if (!fechaIso) return '';
+  try {
+    return new Intl.DateTimeFormat('es-MX', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(new Date(fechaIso));
+  } catch {
+    return '';
+  }
+}
+
+async function buscarEnClashRoyale() {
+  if (!props.partido?.id) return;
+  buscandoCr.value = true;
+  try {
+    const res = await fetch(`/api/partido-battlelog?partido_id=${props.partido.id}`, {
+      headers: { 'x-admin-pin': props.adminPin }
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Error consultando Clash Royale');
+
+    batallasCr.value = data.batallas || [];
+    modoCr.value = data.modo || '';
+
+    const sets = data.setsSugeridos || [];
+    if (sets.length > 0) {
+      form.s1_j1 = sets[0]?.j1_coronas ?? null;
+      form.s1_j2 = sets[0]?.j2_coronas ?? null;
+      form.s2_j1 = sets[1]?.j1_coronas ?? null;
+      form.s2_j2 = sets[1]?.j2_coronas ?? null;
+      form.s3_j1 = sets[2]?.j1_coronas ?? null;
+      form.s3_j2 = sets[2]?.j2_coronas ?? null;
+
+      if (resumenSerie.value.es2a0) {
+        form.s3_j1 = null;
+        form.s3_j2 = null;
+      }
+
+      if (sets[0]?.modo_juego) {
+        form.modo_juego = sets[0].modo_juego;
+      }
+    }
+
+    emit('aviso', data.mensaje || 'Batallas obtenidas de Clash Royale');
+  } catch (err) {
+    emit('aviso', err.message, 'error');
+  } finally {
+    buscandoCr.value = false;
   }
 }
 
@@ -118,6 +178,49 @@ async function guardar(limpiar = false) {
           <div>
             <div class="text-[11px] font-extrabold uppercase text-rival">Jugador 2</div>
             <div class="font-bold text-white text-sm truncate">{{ partido.j2_nick }}</div>
+          </div>
+        </div>
+
+        <!-- Sincronizar desde Clash Royale -->
+        <div class="bg-arena-base p-3 rounded-[7px] border-2 border-arena-border space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-bold text-slate-300">
+              <i class="fas fa-bolt text-corona mr-1"></i>
+              Importar resultado desde Battlelog
+            </div>
+            <button
+              type="button"
+              @click="buscarEnClashRoyale"
+              :disabled="buscandoCr || guardando"
+              class="btn-arcade bg-rey border-rey-dark text-white text-[11px] px-3 py-1.5 flex items-center gap-1.5"
+            >
+              <i class="fas" :class="buscandoCr ? 'fa-spinner fa-spin' : 'fa-cloud-download-alt'"></i>
+              <span>{{ buscandoCr ? 'Buscando...' : 'Traer de Clash Royale' }}</span>
+            </button>
+          </div>
+
+          <div v-if="batallasCr.length > 0" class="space-y-1.5 pt-2 border-t border-arena-border">
+            <div class="flex items-center justify-between text-[10px] font-extrabold uppercase text-slate-400">
+              <span>Batallas encontradas ({{ batallasCr.length }})</span>
+              <span v-if="modoCr === 'prueba'" class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                Modo Prueba
+              </span>
+            </div>
+            <div
+              v-for="(b, idx) in batallasCr"
+              :key="b.battleTime || idx"
+              class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-arena-card border border-arena-border text-xs"
+            >
+              <div class="min-w-0">
+                <span class="font-bold text-white tabular-nums">{{ b.j1_coronas }} - {{ b.j2_coronas }}</span>
+                <span class="text-slate-400 ml-1.5 text-[11px]">{{ b.modo_juego || b.type }}</span>
+                <span v-if="modoCr === 'prueba' && b.rival_nombre" class="text-sky-300 ml-1.5 text-[11px]">
+                  vs {{ b.rival_nombre }}
+                </span>
+                <span v-if="b.empate" class="text-rival ml-1.5 text-[10px] font-bold uppercase">(Empate)</span>
+              </div>
+              <span class="text-[10px] text-slate-400 shrink-0">{{ formatearHora(b.fechaIso) }}</span>
+            </div>
           </div>
         </div>
 

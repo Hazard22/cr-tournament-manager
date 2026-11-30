@@ -27,21 +27,21 @@ function clasePosicion(idx) {
     <div class="overflow-x-auto">
       <table class="w-full text-left border-collapse">
         <thead>
-          <tr class="bg-arena-alt text-slate-300 text-xs uppercase border-b-2 border-arena-border">
-            <th class="py-2.5 px-3 w-12 text-center">#</th>
-            <th class="py-2.5 px-3">Jugador</th>
-            <th class="py-2.5 px-3 text-center">PJ</th>
-            <th class="py-2.5 px-3 text-center">PG</th>
-            <th class="py-2.5 px-3 text-center">PP</th>
-            <th class="py-2.5 px-3 text-center">SG</th>
-            <th class="py-2.5 px-3 text-center" title="Coronas a Favor">CF</th>
-            <th class="py-2.5 px-3 text-center" title="Diferencia de Coronas">DC</th>
-            <th class="py-2.5 px-3 text-center text-corona">PTS</th>
+          <tr class="bg-arena-alt text-slate-300 text-[11px] sm:text-xs uppercase border-b-2 border-arena-border">
+            <th class="py-2.5 px-2 sm:px-3 w-9 sm:w-12 text-center">#</th>
+            <th class="py-2.5 px-2 sm:px-3">Jugador</th>
+            <th class="py-2.5 px-1.5 sm:px-3 text-center">PJ</th>
+            <th class="py-2.5 px-1.5 sm:px-3 text-center">PG</th>
+            <th class="py-2.5 px-1.5 sm:px-3 text-center">PP</th>
+            <th class="py-2.5 px-3 text-center hidden sm:table-cell">SG</th>
+            <th class="py-2.5 px-3 text-center hidden sm:table-cell" title="Coronas a Favor">CF</th>
+            <th class="py-2.5 px-1.5 sm:px-3 text-center" title="Diferencia de Coronas">DC</th>
+            <th class="py-2.5 px-2 sm:px-3 text-center text-corona">PTS</th>
           </tr>
         </thead>
-        <tbody class="divide-y-2 divide-arena-border text-sm tabular-nums">
+        <tbody class="divide-y-2 divide-arena-border text-xs sm:text-sm tabular-nums">
           <tr v-if="!cargando && tabla.length === 0">
-            <td colspan="7" class="py-8 text-center text-slate-400 text-sm">
+            <td colspan="9" class="py-8 text-center text-slate-400 text-sm">
               <i class="fas fa-users-slash text-xl mb-2 block"></i>
               Aún no hay jugadores inscritos en este torneo.
             </td>
@@ -50,28 +50,31 @@ function clasePosicion(idx) {
           <tr v-for="(jug, idx) in tabla" :key="jug.id"
               class="hover:bg-arena-alt/70"
               :class="idx % 2 === 1 ? 'bg-arena-alt/35' : 'bg-arena-card'">
-            <td class="py-2.5 px-3 text-center font-extrabold" :class="clasePosicion(idx)">
+            <td class="py-2.5 px-2 sm:px-3 text-center font-extrabold" :class="clasePosicion(idx)">
               {{ idx + 1 }}
             </td>
-            <td class="py-2.5 px-3">
-              <div class="font-bold text-white flex items-center gap-2">
-                <span>{{ jug.nickname }}</span>
-                <span v-if="idx === 0" class="px-1.5 py-0.5 text-[10px] font-extrabold uppercase rounded bg-corona text-arena-base">
+            <td class="py-2.5 px-2 sm:px-3 min-w-0">
+              <div class="font-bold text-white flex items-center gap-1.5 flex-wrap">
+                <span class="truncate max-w-[120px] sm:max-w-none">{{ jug.nickname }}</span>
+                <span v-if="idx === 0" class="px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold uppercase rounded bg-corona text-arena-base shrink-0">
                   <i class="fas fa-crown mr-0.5"></i> Líder
                 </span>
               </div>
-              <div class="text-xs text-slate-400">{{ jug.nombre_real }}</div>
+              <div class="text-[11px] sm:text-xs text-slate-400 truncate max-w-[140px] sm:max-w-none">{{ jug.nombre_real }}</div>
+              <div class="sm:hidden text-[10px] text-slate-400 mt-0.5 font-semibold">
+                SG: <span class="text-slate-200">{{ jug.SG }}</span> &bull; CF: <span class="text-slate-200">{{ jug.CF }}</span>
+              </div>
             </td>
-            <td class="py-2.5 px-3 text-center font-semibold text-slate-300">{{ jug.PJ }}</td>
-            <td class="py-2.5 px-3 text-center font-bold text-emerald-400">{{ jug.PG }}</td>
-            <td class="py-2.5 px-3 text-center font-bold text-rival">{{ jug.PP }}</td>
-            <td class="py-2.5 px-3 text-center font-semibold text-slate-200">{{ jug.SG }}</td>
-            <td class="py-2.5 px-3 text-center font-semibold text-slate-300">{{ jug.CF }}</td>
-            <td class="py-2.5 px-3 text-center font-bold"
+            <td class="py-2.5 px-1.5 sm:px-3 text-center font-semibold text-slate-300">{{ jug.PJ }}</td>
+            <td class="py-2.5 px-1.5 sm:px-3 text-center font-bold text-emerald-400">{{ jug.PG }}</td>
+            <td class="py-2.5 px-1.5 sm:px-3 text-center font-bold text-rival">{{ jug.PP }}</td>
+            <td class="py-2.5 px-3 text-center font-semibold text-slate-200 hidden sm:table-cell">{{ jug.SG }}</td>
+            <td class="py-2.5 px-3 text-center font-semibold text-slate-300 hidden sm:table-cell">{{ jug.CF }}</td>
+            <td class="py-2.5 px-1.5 sm:px-3 text-center font-bold"
                 :class="jug.DC > 0 ? 'text-emerald-400' : (jug.DC < 0 ? 'text-rival' : 'text-slate-400')">
               {{ jug.DC > 0 ? `+${jug.DC}` : jug.DC }}
             </td>
-            <td class="py-2.5 px-3 text-center font-extrabold text-base text-corona">{{ jug.PTS }}</td>
+            <td class="py-2.5 px-2 sm:px-3 text-center font-extrabold text-sm sm:text-base text-corona">{{ jug.PTS }}</td>
           </tr>
         </tbody>
       </table>

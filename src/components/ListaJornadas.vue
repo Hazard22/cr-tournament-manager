@@ -63,10 +63,10 @@ function formatearFecha(fechaIso) {
           Ver Todas
         </button>
       </div>
-      <div class="flex flex-wrap gap-1.5">
+      <div class="flex sm:flex-wrap overflow-x-auto gap-1.5 pb-1 -mx-1 px-1">
         <button v-for="r in rondas" :key="r.id"
                 @click="rondaSeleccionada = r.id"
-                class="px-3 py-1.5 rounded-[6px] text-xs font-bold border-2 transition-colors cursor-pointer"
+                class="shrink-0 px-3 py-1.5 rounded-[6px] text-xs font-bold border-2 transition-colors cursor-pointer"
                 :class="rondaSeleccionada === r.id ? 'bg-rey border-rey-dark text-white' : 'bg-arena-alt border-arena-border text-slate-300 hover:border-slate-500'">
           <span>{{ r.nombre }}</span>
           <span class="ml-1 opacity-75">{{ resumenRonda(r.id) }}</span>
@@ -103,20 +103,20 @@ function formatearFecha(fechaIso) {
              class="p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-arena-alt/40">
 
           <!-- Enfrentamiento 1v1 -->
-          <div class="flex-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
-            <div class="text-right">
-              <div class="font-bold text-sm sm:text-base flex items-center justify-end gap-1.5"
+          <div class="flex-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 min-w-0">
+            <div class="text-right min-w-0">
+              <div class="font-bold text-xs sm:text-base flex items-center justify-end gap-1.5"
                    :class="p.ganador_id === p.jugador1_id ? 'text-corona' : 'text-white'">
-                <span>{{ p.j1_nick || 'Por definir' }}</span>
+                <span class="truncate">{{ p.j1_nick || 'Por definir' }}</span>
                 <i class="w-2.5 h-2.5 rounded-sm bg-rey inline-block shrink-0"></i>
               </div>
-              <div class="text-xs text-slate-400">{{ p.j1_nombre || '' }}</div>
+              <div class="text-[11px] sm:text-xs text-slate-400 truncate">{{ p.j1_nombre || '' }}</div>
             </div>
 
-            <div class="px-3 py-1.5 rounded-[6px] bg-arena-base border-2 border-arena-border text-center min-w-[92px] tabular-nums">
+            <div class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-[6px] bg-arena-base border-2 border-arena-border text-center min-w-[74px] sm:min-w-[92px] tabular-nums shrink-0">
               <template v-if="p.estado === 'JUGADO'">
-                <div class="font-extrabold text-base text-white tracking-wider">{{ marcadorTexto(p) }}</div>
-                <div v-if="detalleCoronas(p).length" class="flex justify-center gap-1 mt-0.5">
+                <div class="font-extrabold text-sm sm:text-base text-white tracking-wider">{{ marcadorTexto(p) }}</div>
+                <div v-if="detalleCoronas(p).length" class="flex justify-center gap-1 mt-0.5 flex-wrap">
                   <span v-for="(parcial, i) in detalleCoronas(p)" :key="i"
                         class="px-1 rounded bg-arena-alt text-[9px] font-bold text-corona border border-arena-border">
                     {{ parcial }}
@@ -129,13 +129,13 @@ function formatearFecha(fechaIso) {
               <span v-else class="text-xs font-extrabold uppercase text-slate-400">VS</span>
             </div>
 
-            <div class="text-left">
-              <div class="font-bold text-sm sm:text-base flex items-center gap-1.5"
+            <div class="text-left min-w-0">
+              <div class="font-bold text-xs sm:text-base flex items-center gap-1.5"
                    :class="p.ganador_id === p.jugador2_id ? 'text-corona' : 'text-white'">
                 <i class="w-2.5 h-2.5 rounded-sm bg-rival inline-block shrink-0"></i>
-                <span>{{ p.j2_nick || 'Por definir' }}</span>
+                <span class="truncate">{{ p.j2_nick || 'Por definir' }}</span>
               </div>
-              <div class="text-xs text-slate-400">{{ p.j2_nombre || '' }}</div>
+              <div class="text-[11px] sm:text-xs text-slate-400 truncate">{{ p.j2_nombre || '' }}</div>
             </div>
           </div>
 

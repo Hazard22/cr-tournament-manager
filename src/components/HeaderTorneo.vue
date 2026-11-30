@@ -9,6 +9,7 @@ defineProps({
 
 defineEmits([
   'cambiarTorneo',
+  'volverLista',
   'refrescar',
   'abrirRegistro',
   'abrirPin',
@@ -21,6 +22,16 @@ defineEmits([
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <!-- Identidad y Selector -->
       <div class="flex items-center gap-3">
+        <button
+          type="button"
+          @click="$emit('volverLista')"
+          title="Volver a la lista de torneos"
+          aria-label="Volver a la lista de torneos"
+          class="md:hidden px-2.5 py-2 rounded-[7px] bg-arena-alt border-2 border-arena-border text-slate-200 hover:text-corona hover:border-corona/60 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0"
+        >
+          <i class="fas fa-arrow-left"></i>
+        </button>
+
         <img src="/ico/android-chrome-192x192.png" alt="Logo"
              class="w-10 h-10 rounded-[7px] border-2 border-corona object-cover shrink-0 md:hidden">
         <div>
@@ -61,7 +72,7 @@ defineEmits([
           <i class="fas fa-sync-alt" :class="{ 'fa-spin text-corona': cargando }"></i>
         </button>
 
-        <button @click="$emit('abrirRegistro')"
+        <button v-if="torneo?.registro_abierto" @click="$emit('abrirRegistro')"
                 class="btn-arcade bg-rey border-rey-dark text-white text-xs px-3 py-2 flex items-center gap-1.5">
           <i class="fas fa-user-plus"></i><span>Inscribirse</span>
         </button>

@@ -98,7 +98,7 @@ export default async function handler(req, res) {
     `, [torneoId]);
 
     const [torneosLista] = await pool.query(
-    'SELECT id, nombre, formato, estado FROM torneos ORDER BY id DESC'
+      'SELECT id, nombre, formato, estado, creado_en, YEAR(creado_en) AS anio FROM torneos ORDER BY creado_en DESC, id DESC'
     );
 
     return res.status(200).json({ torneo, torneosLista, tabla, rondas, partidos });

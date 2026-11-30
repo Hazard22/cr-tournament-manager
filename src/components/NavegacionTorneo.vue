@@ -12,7 +12,7 @@ const props = defineProps({
   }
 });
 
-defineEmits(['cambiarTab']);
+defineEmits(['cambiarTab', 'volverLista']);
 
 const items = computed(() => {
   const base = [
@@ -22,7 +22,7 @@ const items = computed(() => {
   ];
 
   if (props.esAdmin) {
-    base.push({ id: 'admin', label: 'Panel Control', shortLabel: 'Control', icon: 'fa-cogs' });
+    base.push({ id: 'jugadores', label: 'Jugadores', shortLabel: 'Jugadores', icon: 'fa-users-cog' });
   }
 
   return base;
@@ -48,6 +48,15 @@ const items = computed(() => {
     </div>
 
     <nav class="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
+      <button
+        type="button"
+        @click="$emit('volverLista')"
+        class="w-full flex items-center gap-3 px-3 py-2 mb-3 rounded-[7px] border-2 border-arena-border bg-arena-alt/60 text-slate-200 hover:text-corona hover:border-corona/60 transition-colors cursor-pointer text-left"
+      >
+        <i class="fas fa-arrow-left w-5 text-center text-sm text-corona shrink-0"></i>
+        <span class="sc-title text-xs tracking-wide truncate">Lista de torneos</span>
+      </button>
+
       <p class="px-3 mb-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
         Navegación
       </p>
