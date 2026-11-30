@@ -27,7 +27,7 @@ function calcularCoronasContraRival(roundRival) {
     return 3;
   }
   const princesasVivas = Array.isArray(roundRival.princessTowersHitPoints)
-    ? roundRival.princessTowersHitPoints.length
+    ? roundRival.princessTowersHitPoints.filter(hp => Number(hp) > 0).length
     : 0;
   return Math.max(0, Math.min(2, 2 - princesasVivas));
 }
@@ -63,8 +63,10 @@ function mapearDuelo(b, maxSets) {
   if (totalRounds > 0) {
     coronasExactas = true;
     for (let i = 0; i < totalRounds; i++) {
-      const c1Round = calcularCoronasContraRival(oppRounds[i]);
-      const c2Round = calcularCoronasContraRival(teamRounds[i]);
+      const r1 = teamRounds[i];
+      const r2 = oppRounds[i];
+      const c1Round = r1?.crowns !== undefined ? Number(r1.crowns) : calcularCoronasContraRival(r2);
+      const c2Round = r2?.crowns !== undefined ? Number(r2.crowns) : calcularCoronasContraRival(r1);
       sets.push({
         j1_coronas: c1Round,
         j2_coronas: c2Round,
@@ -73,7 +75,6 @@ function mapearDuelo(b, maxSets) {
       });
     }
   } else {
-    // Respaldo si la API no devolvió detalle de rounds: reconstruir sets según marcador de duelo
     const w1 = Math.max(0, Math.min(3, base.j1_coronas));
     const w2 = Math.max(0, Math.min(3, base.j2_coronas));
     const ganoJ1 = w1 >= w2;
