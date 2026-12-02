@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, onMounted } from 'vue';
 import HeaderTorneo from './components/HeaderTorneo.vue';
 import ListaTorneos from './components/ListaTorneos.vue';
 import CrearTorneo from './components/CrearTorneo.vue';
@@ -7,77 +7,40 @@ import NavegacionTorneo from './components/NavegacionTorneo.vue';
 import TablaPosiciones from './components/TablaPosiciones.vue';
 import ListaJornadas from './components/ListaJornadas.vue';
 import CuadroBrackets from './components/CuadroBrackets.vue';
+import DashboardTorneo from './components/DashboardTorneo.vue';
 import AdminJugadores from './components/AdminJugadores.vue';
 import ModalPartido from './components/ModalPartido.vue';
 import ModalPin from './components/ModalPin.vue';
 import ModalRegistro from './components/ModalRegistro.vue';
 import ToastAlerta from './components/ToastAlerta.vue';
 import CargandoEmote from './components/CargandoEmote.vue';
+import { useToast } from './composables/useToast.js';
+import { useAdminAuth } from './composables/useAdminAuth.js';
+import { useTorneo } from './composables/useTorneo.js';
 
 const vistaActual = ref('lista');
-const cargando = ref(false);
-const cargandoLista = ref(false);
-const guardando = ref(false);
 const tab = ref('tabla');
-
-const torneosCatalogo = ref([]);
-const torneo = ref(null);
-const torneosLista = ref([]);
-const torneoIdActual = ref(null);
-const tabla = ref([]);
-const rondas = ref([]);
-const partidos = ref([]);
-
-const adminPin = ref('');
-const esAdmin = computed(() => Boolean(adminPin.value));
-
 const modalPin = ref(false);
 const modalRegistro = ref(false);
 const partidoEditando = ref(null);
 
-const notificacion = ref({ texto: '', tipo: 'ok' });
-
-function mostrarAviso(texto, tipo = 'ok') {
-  notificacion.value = { texto, tipo };
-  setTimeout(() => {
-    if (notificacion.value.texto === texto) notificacion.value.texto = '';
-  }, 4500);
-}
-
-async function cargarTorneosLista() {
-  cargandoLista.value = true;
-  try {
-    const res = await fetch('/api/torneos');
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Error cargando torneos');
-    torneosCatalogo.value = data.torneos || [];
-  } catch (err) {
-    mostrarAviso(err.message, 'error');
-  } finally {
-    cargandoLista.value = false;
-  }
-}
-
-async function cargarDatos() {
-  cargando.value = true;
-  try {
-    const url = torneoIdActual.value ? `/api/torneo?id=${torneoIdActual.value}` : '/api/torneo';
-    const res = await fetch(url);
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Error cargando datos');
-
-    torneosLista.value = data.torneosLista || [];
-    torneo.value = data.torneo;
-    torneoIdActual.value = Number(data.torneo.id);
-    tabla.value = data.tabla;
-    rondas.value = data.rondas;
-    partidos.value = data.partidos;
-  } catch (err) {
-    mostrarAviso(err.message, 'error');
-  } finally {
-    cargando.value = false;
-  }
-}
+const { notificacion, mostrarAviso, limpiarAviso } = useToast();
+const { adminPin, esAdmin, cargarSesionAdmin, activarAdmin: guardarAdmin, cerrarAdmin: limpiarAdmin } = useAdminAuth();
+const {
+  cargando,
+  cargandoLista,
+  guardando,
+  torneosCatalogo,
+  torneo,
+  torneosLista,
+  torneoIdActual,
+  tabla,
+  rondas,
+  partidos,
+  cargarTorneosLista,
+  cargarDatos,
+  poblarLlaves: avanzarFaseTorneo
+} = useTorneo(mostrarAviso);
 
 async function seleccionarTorneo(nuevoId) {
   vistaActual.value = 'torneo';
@@ -103,42 +66,23 @@ async function cambiarTorneo(nuevoId) {
 }
 
 function activarAdmin(pin) {
-  adminPin.value = pin;
-  sessionStorage.setItem('cr_admin_pin', pin);
+  guardarAdmin(pin);
   mostrarAviso('Modo administrador activado');
 }
 
 function cerrarAdmin() {
-  adminPin.value = '';
-  sessionStorage.removeItem('cr_admin_pin');
+  limpiarAdmin();
   if (vistaActual.value === 'crear-torneo') vistaActual.value = 'lista';
   if (tab.value === 'jugadores') tab.value = 'tabla';
 }
 
 async function poblarLlaves() {
-  guardando.value = true;
-  try {
-    const res = await fetch('/api/avanzar-fase', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-admin-pin': adminPin.value },
-      body: JSON.stringify({ torneo_id: torneoIdActual.value })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Error generando llaves');
-
-    mostrarAviso(data.mensaje);
-    await cargarDatos();
-    tab.value = 'brackets';
-  } catch (err) {
-    mostrarAviso(err.message, 'error');
-  } finally {
-    guardando.value = false;
-  }
+  const ok = await avanzarFaseTorneo(adminPin.value);
+  if (ok) tab.value = 'brackets';
 }
 
 onMounted(() => {
-  const pinGuardado = sessionStorage.getItem('cr_admin_pin');
-  if (pinGuardado) adminPin.value = pinGuardado;
+  cargarSesionAdmin();
 
   const params = new URLSearchParams(window.location.search);
   const torneoParam = params.get('torneo');
@@ -208,10 +152,17 @@ onMounted(() => {
           <i class="fas" :class="notificacion.tipo === 'error' ? 'fa-exclamation-triangle text-rival' : 'fa-check-circle text-rey'"></i>
           <span>{{ notificacion.texto }}</span>
         </div>
-        <button @click="notificacion.texto = ''" class="text-xs uppercase underline ml-4 cursor-pointer">Cerrar</button>
+        <button @click="limpiarAviso" class="text-xs uppercase underline ml-4 cursor-pointer">Cerrar</button>
       </div>
 
       <CargandoEmote v-if="cargando && tab !== 'jugadores'" />
+
+      <DashboardTorneo
+        v-else-if="tab === 'resumen' && torneo"
+        :torneo="torneo"
+        :tabla="tabla"
+        :partidos="partidos"
+      />
 
       <TablaPosiciones
         v-else-if="tab === 'tabla'"
@@ -270,7 +221,7 @@ onMounted(() => {
 
   <ToastAlerta
     :notificacion="notificacion"
-    @cerrar="notificacion.texto = ''"
+    @cerrar="limpiarAviso"
   />
 
   <ModalPin

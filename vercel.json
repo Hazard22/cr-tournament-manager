@@ -3,5 +3,11 @@
   "framework": "vite",
   "installCommand": "pnpm install",
   "devCommand": "pnpm run dev --port $PORT",
-  "buildCommand": "pnpm run build"
+  "buildCommand": "pnpm run build",
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index?__route=$1"
+    }
+  ]
 }

@@ -1,5 +1,6 @@
 <script setup>
 import { reactive, ref } from 'vue';
+import { crearTorneo as crearTorneoApi } from '../services/torneos.js';
 
 const props = defineProps({
   adminPin: {
@@ -28,19 +29,7 @@ async function crearTorneo() {
 
   guardando.value = true;
   try {
-    const res = await fetch('/api/torneos-admin', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-admin-pin': props.adminPin
-      },
-      body: JSON.stringify({
-        accion: 'crear_torneo',
-        ...form
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Error creando torneo');
+    const data = await crearTorneoApi({ ...form }, props.adminPin);
 
     form.nombre = '';
     emit('aviso', data.mensaje || 'Torneo creado correctamente');

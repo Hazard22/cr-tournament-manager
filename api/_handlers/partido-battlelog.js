@@ -1,6 +1,6 @@
-import { getPool } from './_db.js';
-import { verificarAdmin } from './_auth.js';
-import { normalizarTag, obtenerBattlelogJugador } from './_cr-api.js';
+import { getPool } from '../_db.js';
+import { verificarAdmin } from '../_auth.js';
+import { normalizarTag, obtenerBattlelogJugador } from '../_cr-api.js';
 
 function parsearBattleTime(raw) {
   if (!raw) return null;

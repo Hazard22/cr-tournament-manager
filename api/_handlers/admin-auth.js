@@ -1,4 +1,4 @@
-import { verificarAdmin } from './_auth.js';
+import { verificarAdmin } from '../_auth.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {

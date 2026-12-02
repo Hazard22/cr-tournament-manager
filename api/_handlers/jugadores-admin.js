@@ -1,6 +1,6 @@
-import { getPool } from './_db.js';
-import { verificarAdmin } from './_auth.js';
-import { normalizarTag, obtenerPerfilJugador } from './_cr-api.js';
+import { getPool } from '../_db.js';
+import { verificarAdmin } from '../_auth.js';
+import { normalizarTag, obtenerPerfilJugador } from '../_cr-api.js';
 
 export default async function handler(req, res) {
   if (!verificarAdmin(req)) {
