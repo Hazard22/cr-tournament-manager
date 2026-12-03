@@ -38,6 +38,13 @@ export default async function handler(req, res) {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '') + '-' + Math.floor(100 + Math.random() * 900);
 
+      const codigoEstado = registro_abierto ? 'IN' : 'EC';
+      const [[estadoRow]] = await pool.query(
+        'SELECT id FROM torneos_estados WHERE estado = ?',
+        [codigoEstado]
+      );
+      const estadoId = estadoRow?.id ?? (registro_abierto ? 1 : 2);
+
       const [result] = await pool.query(`
         INSERT INTO torneos (nombre, formato, tiene_repechaje, partido_tercer_lugar, registro_abierto, slug_registro, estado)
         VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -48,7 +55,7 @@ export default async function handler(req, res) {
         formato !== 'LIGA' && partido_tercer_lugar ? 1 : 0,
         registro_abierto ? 1 : 0,
         slug,
-        registro_abierto ? 'INSCRIPCION' : 'EN_CURSO'
+        estadoId
       ]);
 
       return res.status(200).json({
@@ -223,13 +230,43 @@ export default async function handler(req, res) {
         }
       }
 
-      // Cerrar registro y marcar torneo EN_CURSO
+      // Cerrar registro y marcar torneo En curso (EC)
+      const [[estadoEc]] = await pool.query(
+        "SELECT id FROM torneos_estados WHERE estado = 'EC'"
+      );
       await pool.query(
-        `UPDATE torneos SET registro_abierto = 0, estado = 'EN_CURSO' WHERE id = ?`,
-        [torneo_id]
+        'UPDATE torneos SET registro_abierto = 0, estado = ? WHERE id = ?',
+        [estadoEc?.id ?? 2, torneo_id]
       );
 
       return res.status(200).json({ ok: true, mensaje: 'Calendario y llaves generados con éxito' });
+    }
+
+    // =========================================================================
+    // ACCIÓN 3: CANCELAR TORNEO
+    // =========================================================================
+    if (accion === 'cancelar_torneo') {
+      const { torneo_id } = req.body;
+      if (!torneo_id) {
+        return res.status(400).json({ error: 'ID de torneo inválido' });
+      }
+
+      const [[estadoCa]] = await pool.query(
+        "SELECT id FROM torneos_estados WHERE estado = 'CA'"
+      );
+      const [result] = await pool.query(
+        'UPDATE torneos SET registro_abierto = 0, estado = ? WHERE id = ?',
+        [estadoCa?.id ?? 4, torneo_id]
+      );
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ error: 'Torneo no encontrado' });
+      }
+
+      return res.status(200).json({
+        ok: true,
+        mensaje: 'Torneo cancelado correctamente'
+      });
     }
 
     return res.status(400).json({ error: 'Acción no válida' });

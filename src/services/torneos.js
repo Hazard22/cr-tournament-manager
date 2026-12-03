@@ -21,6 +21,10 @@ export function avanzarFase(torneoId, adminPin) {
   return apiPost('/api/avanzar-fase', { torneo_id: torneoId }, adminPin);
 }
 
+export function cancelarTorneo(torneoId, adminPin) {
+  return apiPost('/api/torneos-admin', { accion: 'cancelar_torneo', torneo_id: torneoId }, adminPin);
+}
+
 export function verificarAdminPin(pin) {
   return apiPost('/api/admin-auth', { pin });
 }

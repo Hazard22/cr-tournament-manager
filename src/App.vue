@@ -8,7 +8,7 @@ import TablaPosiciones from './components/TablaPosiciones.vue';
 import ListaJornadas from './components/ListaJornadas.vue';
 import CuadroBrackets from './components/CuadroBrackets.vue';
 import DashboardTorneo from './components/DashboardTorneo.vue';
-import AdminJugadores from './components/AdminJugadores.vue';
+import GestionarTorneo from './components/GestionarTorneo.vue';
 import ModalPartido from './components/ModalPartido.vue';
 import ModalPin from './components/ModalPin.vue';
 import ModalRegistro from './components/ModalRegistro.vue';
@@ -44,7 +44,6 @@ const {
 
 async function seleccionarTorneo(nuevoId) {
   vistaActual.value = 'torneo';
-  tab.value = 'tabla';
   await cambiarTorneo(nuevoId);
 }
 
@@ -63,6 +62,7 @@ async function cambiarTorneo(nuevoId) {
   url.searchParams.set('torneo', nuevoId);
   window.history.replaceState({}, '', url);
   await cargarDatos();
+  tab.value = torneo.value?.estado === 'FI' ? 'resumen' : 'tabla';
 }
 
 function activarAdmin(pin) {
@@ -73,7 +73,7 @@ function activarAdmin(pin) {
 function cerrarAdmin() {
   limpiarAdmin();
   if (vistaActual.value === 'crear-torneo') vistaActual.value = 'lista';
-  if (tab.value === 'jugadores') tab.value = 'tabla';
+  if (tab.value === 'gestionar') tab.value = 'tabla';
 }
 
 async function poblarLlaves() {
@@ -92,7 +92,9 @@ onMounted(() => {
     if (torneoParam) torneoIdActual.value = Number(torneoParam);
     if (registroParam) modalRegistro.value = true;
     vistaActual.value = 'torneo';
-    cargarDatos();
+    cargarDatos().then(() => {
+      if (torneo.value?.estado === 'FI') tab.value = 'resumen';
+    });
   } else {
     vistaActual.value = 'lista';
     cargarTorneosLista();
@@ -125,6 +127,7 @@ onMounted(() => {
     <NavegacionTorneo
       :tab-activa="tab"
       :es-admin="esAdmin"
+      :torneo-finalizado="torneo?.estado === 'FI'"
       @cambiar-tab="tab = $event"
       @volver-lista="volverATorneos"
     />
@@ -155,10 +158,10 @@ onMounted(() => {
         <button @click="limpiarAviso" class="text-xs uppercase underline ml-4 cursor-pointer">Cerrar</button>
       </div>
 
-      <CargandoEmote v-if="cargando && tab !== 'jugadores'" />
+      <CargandoEmote v-if="cargando && tab !== 'gestionar'" />
 
       <DashboardTorneo
-        v-else-if="tab === 'resumen' && torneo"
+        v-else-if="tab === 'resumen' && torneo && torneo.estado === 'FI'"
         :torneo="torneo"
         :tabla="tabla"
         :partidos="partidos"
@@ -189,8 +192,8 @@ onMounted(() => {
         @poblar-llaves="poblarLlaves"
       />
 
-      <AdminJugadores
-        v-else-if="tab === 'jugadores' && esAdmin && torneo"
+      <GestionarTorneo
+        v-else-if="tab === 'gestionar' && esAdmin && torneo"
         :torneo="torneo"
         :admin-pin="adminPin"
         @actualizado="cargarDatos"

@@ -10,8 +10,18 @@ export default async function handler(req, res) {
     const torneoIdParam = req.query.id ? Number(req.query.id) : null;
 
     const [[torneo]] = torneoIdParam
-    ? await pool.query('SELECT * FROM torneos WHERE id = ?', [torneoIdParam])
-    : await pool.query('SELECT * FROM torneos ORDER BY id DESC LIMIT 1');
+    ? await pool.query(`
+        SELECT t.*, t.estado AS estado_id, te.estado AS estado, te.estado_descripcion
+        FROM torneos t
+        LEFT JOIN torneos_estados te ON te.id = t.estado
+        WHERE t.id = ?
+      `, [torneoIdParam])
+    : await pool.query(`
+        SELECT t.*, t.estado AS estado_id, te.estado AS estado, te.estado_descripcion
+        FROM torneos t
+        LEFT JOIN torneos_estados te ON te.id = t.estado
+        ORDER BY t.id DESC LIMIT 1
+      `);
 
     if (!torneo) {
     return res.status(404).json({ error: 'Torneo no encontrado' });
@@ -97,9 +107,12 @@ export default async function handler(req, res) {
       ORDER BY p.ronda_id ASC, p.id ASC
     `, [torneoId]);
 
-    const [torneosLista] = await pool.query(
-      'SELECT id, nombre, formato, estado, creado_en, YEAR(creado_en) AS anio FROM torneos ORDER BY creado_en DESC, id DESC'
-    );
+    const [torneosLista] = await pool.query(`
+      SELECT t.id, t.nombre, t.formato, t.estado AS estado_id, te.estado AS estado, te.estado_descripcion, t.creado_en, YEAR(t.creado_en) AS anio
+      FROM torneos t
+      LEFT JOIN torneos_estados te ON te.id = t.estado
+      ORDER BY t.creado_en DESC, t.id DESC
+    `);
 
     return res.status(200).json({ torneo, torneosLista, tabla, rondas, partidos });
   } catch (error) {

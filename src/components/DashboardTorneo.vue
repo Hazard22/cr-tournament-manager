@@ -185,13 +185,37 @@ const records = computed(() => {
   };
 });
 
-// Orden visual del podio en escritorio: 2° - 1° - 3° (en móvil 1° arriba)
+// Orden visual del podio: 2° (izquierda) - 1° (centro) - 3° (derecha)
 const podioVisual = computed(() => {
   const [p1, p2, p3] = podioPrincipal.value;
   return [
-    { ...p2, orderClass: 'order-2 sm:order-1 sm:mt-6', cardStyle: 'border-slate-300/70 bg-gradient-to-b from-slate-700/40 to-arena-base', badgeClass: 'bg-slate-300 text-slate-950', icon: 'fa-medal text-slate-300' },
-    { ...p1, orderClass: 'order-1 sm:order-2', cardStyle: 'border-corona bg-gradient-to-b from-amber-500/20 to-arena-base shadow-[0_0_24px_rgba(245,158,11,0.18)]', badgeClass: 'bg-corona text-arena-base', icon: 'fa-crown text-corona' },
-    { ...p3, orderClass: 'order-3 sm:order-3 sm:mt-10', cardStyle: 'border-amber-700/80 bg-gradient-to-b from-amber-900/30 to-arena-base', badgeClass: 'bg-amber-700 text-amber-100', icon: 'fa-award text-amber-500' }
+    {
+      ...p2,
+      gif: '/images/gifs/emotes/dab_2nd_place.gif',
+      pedestalHeight: 'h-20 sm:h-24',
+      pedestalClass: 'bg-gradient-to-b from-slate-300 via-slate-400 to-slate-600 border-t-4 border-white shadow-[0_8px_20px_rgba(148,163,184,0.2)]',
+      numeroClass: 'text-slate-900/80 text-2xl sm:text-4xl',
+      badgeClass: 'bg-slate-200 text-slate-950',
+      glowClass: 'drop-shadow-[0_6px_12px_rgba(203,213,225,0.3)]'
+    },
+    {
+      ...p1,
+      gif: '/images/gifs/emotes/trophie_1st_place.gif',
+      pedestalHeight: 'h-28 sm:h-36',
+      pedestalClass: 'bg-gradient-to-b from-amber-300 via-amber-500 to-amber-700 border-t-4 border-amber-100 shadow-[0_8px_28px_rgba(245,158,11,0.35)]',
+      numeroClass: 'text-amber-950/85 text-3xl sm:text-5xl',
+      badgeClass: 'bg-corona text-arena-base',
+      glowClass: 'drop-shadow-[0_8px_16px_rgba(245,158,11,0.45)]'
+    },
+    {
+      ...p3,
+      gif: '/images/gifs/emotes/clap_3rd_place.gif',
+      pedestalHeight: 'h-14 sm:h-16',
+      pedestalClass: 'bg-gradient-to-b from-orange-500 via-amber-700 to-amber-900 border-t-4 border-orange-300 shadow-[0_8px_18px_rgba(180,83,9,0.25)]',
+      numeroClass: 'text-amber-100/85 text-xl sm:text-3xl',
+      badgeClass: 'bg-amber-700 text-amber-100',
+      glowClass: 'drop-shadow-[0_6px_12px_rgba(217,119,6,0.3)]'
+    }
   ];
 });
 </script>
@@ -220,43 +244,78 @@ const podioVisual = computed(() => {
       </div>
     </div>
 
-    <!-- Podio Principal -->
+    <!-- Podio Final -->
     <section class="arena-panel overflow-hidden">
       <div class="arena-panel-header flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <i class="fas fa-trophy text-corona"></i>
-          <h2 class="sc-title text-sm sm:text-base text-white">Podio del Torneo</h2>
+          <h2 class="sc-title text-sm sm:text-base text-white">Podio Final</h2>
         </div>
         <span class="text-[11px] font-bold uppercase text-slate-400">
-          {{ torneo.formato === 'LIGA' ? 'Clasificación Final' : 'Eliminatorias' }}
+          {{ torneo.formato === 'LIGA' ? 'Clasificación Final' : (torneo.formato === 'MIXTO' ? 'Eliminatoria' : 'Eliminatoria Directa') }}
         </span>
       </div>
 
-      <div class="p-4 sm:p-6">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 items-end">
+      <div class="px-2 pt-6 pb-4 sm:px-6 sm:pt-8 sm:pb-6 bg-gradient-to-b from-arena-base/40 to-arena-base/90">
+        <div class="grid grid-cols-3 gap-1.5 sm:gap-4 items-end max-w-2xl mx-auto">
           <div
             v-for="item in podioVisual"
             :key="item.puesto"
-            class="rounded-[10px] border-2 p-4 text-center space-y-2 transition-transform"
-            :class="[item.orderClass, item.cardStyle]"
+            class="flex flex-col items-center min-w-0"
           >
-            <div class="flex items-center justify-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase" :class="item.badgeClass">
-                {{ item.puesto }}° Lugar
+            <!-- Emote GIF del ganador -->
+            <div class="mb-2 flex items-center justify-center">
+              <img
+                v-if="item.jugador"
+                :src="item.gif"
+                :alt="`${item.puesto}° lugar`"
+                class="object-contain"
+                :class="[
+                  item.puesto === 1 ? 'w-16 h-16 sm:w-24 sm:h-24' : 'w-14 h-14 sm:w-20 sm:h-20',
+                  item.glowClass
+                ]"
+              >
+              <div
+                v-else
+                class="rounded-full bg-arena-alt/60 border-2 border-dashed border-slate-600 flex items-center justify-center text-slate-500"
+                :class="item.puesto === 1 ? 'w-14 h-14 sm:w-20 sm:h-20' : 'w-12 h-12 sm:w-16 sm:h-16'"
+              >
+                <i class="fas fa-question text-lg sm:text-xl"></i>
+              </div>
+            </div>
+
+            <!-- Nombre y detalle sobre el escalón -->
+            <div class="w-full text-center px-1 mb-2.5 min-w-0">
+              <template v-if="item.jugador">
+                <div
+                  class="sc-title text-white truncate"
+                  :class="item.puesto === 1 ? 'text-xs sm:text-lg text-corona' : 'text-[11px] sm:text-base'"
+                >
+                  {{ item.jugador.nickname }}
+                </div>
+                <div class="text-[10px] sm:text-xs text-slate-400 font-medium truncate">
+                  {{ item.jugador.nombre_real }}
+                </div>
+                <span
+                  class="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-extrabold uppercase"
+                  :class="item.badgeClass"
+                >
+                  {{ item.detalle }}
+                </span>
+              </template>
+              <template v-else>
+                <div class="text-[11px] sm:text-xs font-bold text-slate-500 italic">Por definir</div>
+              </template>
+            </div>
+
+            <!-- Escalón físico del podio -->
+            <div
+              class="w-full rounded-t-[10px] flex flex-col items-center justify-center select-none relative overflow-hidden"
+              :class="[item.pedestalHeight, item.pedestalClass]"
+            >
+              <span class="sc-title leading-none" :class="item.numeroClass">
+                {{ item.puesto }}°
               </span>
-            </div>
-
-            <div class="py-1">
-              <i class="fas text-3xl" :class="item.icon"></i>
-            </div>
-
-            <div v-if="item.jugador">
-              <div class="sc-title text-base sm:text-lg text-white truncate">{{ item.jugador.nickname }}</div>
-              <div class="text-xs text-slate-400 font-medium truncate">{{ item.jugador.nombre_real }}</div>
-              <div class="text-[11px] font-bold uppercase text-corona/90 mt-1">{{ item.detalle }}</div>
-            </div>
-            <div v-else class="py-2">
-              <div class="text-xs font-bold text-slate-400 italic">Por definir</div>
             </div>
           </div>
         </div>

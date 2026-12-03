@@ -58,8 +58,8 @@ defineEmits([
               <i class="fas fa-trophy text-corona mr-1"></i>{{ torneo?.formato || 'MIXTO' }}
             </span>
             <span class="px-2 py-0.5 rounded border uppercase"
-                  :class="torneo?.estado === 'EN_CURSO' ? 'bg-rey/20 border-rey text-blue-300' : 'bg-arena-alt border-arena-border text-slate-300'">
-              {{ torneo?.estado?.replace('_', ' ') || '' }}
+                  :class="torneo?.estado === 'EC' ? 'bg-rey/20 border-rey text-blue-300' : (torneo?.estado === 'CA' ? 'bg-rival/20 border-rival text-red-200' : 'bg-arena-alt border-arena-border text-slate-300')">
+              {{ torneo?.estado_descripcion || torneo?.estado || '' }}
             </span>
           </div>
         </div>

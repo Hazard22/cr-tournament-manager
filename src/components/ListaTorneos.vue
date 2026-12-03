@@ -45,11 +45,11 @@ const torneosFiltrados = computed(() => {
 });
 
 const torneosActivos = computed(() =>
-  torneosFiltrados.value.filter(t => t.estado === 'EN_CURSO' || t.estado === 'INSCRIPCION')
+  torneosFiltrados.value.filter(t => t.estado === 'EC' || t.estado === 'IN')
 );
 
 const torneosFinalizados = computed(() =>
-  torneosFiltrados.value.filter(t => t.estado === 'FINALIZADO')
+  torneosFiltrados.value.filter(t => t.estado === 'FI' || t.estado === 'CA')
 );
 </script>
 

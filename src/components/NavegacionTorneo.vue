@@ -9,21 +9,30 @@ const props = defineProps({
   esAdmin: {
     type: Boolean,
     default: false
+  },
+  torneoFinalizado: {
+    type: Boolean,
+    default: false
   }
 });
 
 defineEmits(['cambiarTab', 'volverLista']);
 
 const items = computed(() => {
-  const base = [
-    { id: 'resumen', label: 'Resumen', shortLabel: 'Resumen', icon: 'fa-trophy' },
+  const base = [];
+
+  if (props.torneoFinalizado) {
+    base.push({ id: 'resumen', label: 'Resumen', shortLabel: 'Resumen', icon: 'fa-trophy' });
+  }
+
+  base.push(
     { id: 'tabla', label: 'Tabla Posiciones', shortLabel: 'Tabla', icon: 'fa-list-ol' },
     { id: 'jornadas', label: 'Jornadas', shortLabel: 'Jornadas', icon: 'fa-shield-alt' },
     { id: 'brackets', label: 'Eliminatorias', shortLabel: 'Eliminatorias', icon: 'fa-sitemap' }
-  ];
+  );
 
   if (props.esAdmin) {
-    base.push({ id: 'jugadores', label: 'Jugadores', shortLabel: 'Jugadores', icon: 'fa-users-cog' });
+    base.push({ id: 'gestionar', label: 'Gestionar', shortLabel: 'Gestionar', icon: 'fa-sliders-h' });
   }
 
   return base;

@@ -13,22 +13,24 @@ defineEmits(['seleccionar']);
 
 const tema = computed(() => {
   const estado = props.torneo.estado;
-  if (estado === 'EN_CURSO') {
+  const descripcion = props.torneo.estado_descripcion;
+
+  if (estado === 'EC') {
     return {
       cardClass: 'ticket-gran-duelo',
       eyebrow: 'Contienda por la corona',
       eyebrowIcon: 'fas fa-crown',
       eyebrowClass: 'text-amber-300',
-      badge: 'En curso',
+      badge: descripcion || 'En curso',
       badgeClass: 'bg-gradient-to-r from-amber-500 to-orange-600 text-white',
-      statusText: 'En curso',
+      statusText: descripcion || 'En curso',
       statusPillClass: 'bg-amber-400/20 border-amber-300/60 text-amber-200',
       iconType: 'shield',
       actionText: 'Entrar',
       finalizado: false
     };
   }
-  if (estado === 'INSCRIPCION') {
+  if (estado === 'IN') {
     return {
       cardClass: 'ticket-tactica',
       eyebrow: 'Inscripciones abiertas',
@@ -36,11 +38,26 @@ const tema = computed(() => {
       eyebrowClass: 'text-amber-300',
       badge: '¡Abierto!',
       badgeClass: 'bg-gradient-to-r from-rose-500 to-red-600 text-white',
-      statusText: 'Inscripción',
+      statusText: descripcion || 'Inscripción',
       statusPillClass: 'bg-emerald-400/20 border-emerald-300/60 text-emerald-200',
       iconType: 'star',
       actionText: 'Entrar',
       finalizado: false
+    };
+  }
+  if (estado === 'CA') {
+    return {
+      cardClass: 'ticket-trofeos',
+      eyebrow: 'Torneo cancelado',
+      eyebrowIcon: 'fas fa-ban text-red-300',
+      eyebrowClass: 'text-red-200',
+      badge: null,
+      badgeClass: '',
+      statusText: descripcion || 'Cancelado',
+      statusPillClass: 'bg-red-950/70 border-red-400/50 text-red-200',
+      iconType: 'trophy',
+      actionText: 'Ver',
+      finalizado: true
     };
   }
   return {
@@ -50,7 +67,7 @@ const tema = computed(() => {
     eyebrowClass: 'text-sky-200',
     badge: null,
     badgeClass: '',
-    statusText: 'Finalizado',
+    statusText: descripcion || 'Finalizado',
     statusPillClass: 'bg-sky-950/60 border-sky-300/40 text-sky-100',
     iconType: 'trophy',
     actionText: 'Ver',
